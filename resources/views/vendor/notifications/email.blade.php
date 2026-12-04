@@ -1,58 +1,33 @@
+@php
+    $expirationMinutes = config(
+        'auth.passwords.'.config('auth.defaults.passwords', 'users').'.expire',
+        60
+    );
+@endphp
+
 <x-mail::message>
-{{-- Greeting --}}
-@if (! empty($greeting))
-# {{ $greeting }}
-@else
-@if ($level === 'error')
-# ¡Atención!
-@else
 # ¡Hola!
-@endif
-@endif
 
-{{-- Intro Lines --}}
-@foreach ($introLines as $line)
-{{ $line }}
+Recibimos una solicitud para restablecer la contraseña de tu cuenta del **Sistema de Reserva de Computadores (S.R.C.)**. Usa el botón para elegir una contraseña nueva.
 
-@endforeach
-
-{{-- Action Button --}}
 @isset($actionText)
-<?php
-    $color = match ($level) {
-        'success', 'error' => $level,
-        default => 'primary',
-    };
-?>
-<x-mail::button :url="$actionUrl" :color="$color">
-{{ $actionText }}
+<x-mail::button :url="$actionUrl" color="primary">
+Restablecer contraseña
 </x-mail::button>
 @endisset
 
-{{-- Outro Lines --}}
-@foreach ($outroLines as $line)
-{{ $line }}
+**Vigencia:** este enlace vence en {{ $expirationMinutes }} minutos.
 
-@endforeach
+> Si no solicitaste el cambio, puedes ignorar este mensaje. Tu contraseña actual seguirá siendo válida.
 
-{{-- Salutation --}}
-@if (! empty($salutation))
-{{ $salutation }}
-@else
-Cordialmente,<br>
-{{ config('app.name') }}
-@endif
+Atentamente,<br>
+Equipo S.R.C. · Universidad de Pamplona
 
-{{-- Subcopy --}}
 @isset($actionText)
 <x-slot:subcopy>
-@lang(
-    "Si no puedes hacer clic en el botón «:actionText», copia y pega la siguiente URL\n".
-    'en tu navegador:',
-    [
-        'actionText' => $actionText,
-    ]
-) <span class="break-all">[{{ $displayableActionUrl }}]({{ $actionUrl }})</span>
+Si el botón no funciona, copia y pega este enlace en tu navegador:
+
+[Restablecer contraseña]({{ $actionUrl }})
 </x-slot:subcopy>
 @endisset
 </x-mail::message>

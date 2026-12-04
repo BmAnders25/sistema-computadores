@@ -7,9 +7,16 @@
 @stop
 
 @section('auth_body')
+@php
+    $correoUsuario = auth()->user()->email;
+    [$parteLocalCorreo, $dominioCorreo] = explode('@', $correoUsuario, 2);
+    $correoEnmascarado = mb_substr($parteLocalCorreo, 0, 2)
+        . str_repeat('*', max(3, mb_strlen($parteLocalCorreo) - 2))
+        . '@' . $dominioCorreo;
+@endphp
 <div class="auth-body-container two-factor-auth-content">
     <p id="two-factor-instruction" class="instruction-text text-center">
-        Ingresa el código de 6 dígitos que hemos enviado a tu correo electrónico.
+        Ingresa el código de 6 dígitos que enviamos a <strong>{{ $correoEnmascarado }}</strong>.
     </p>
 
     @if (session('status'))

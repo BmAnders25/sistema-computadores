@@ -25,6 +25,15 @@
             margin: 2px 0;
             font-size: 9px;
         }
+        .header-brand {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .header-logo {
+            height: 48px;
+            width: auto;
+            object-fit: contain;
+        }
         .kpis {
             width: 100%;
             margin-bottom: 12px;
@@ -75,10 +84,19 @@
 </head>
 <body>
     <div class="header">
-        <h1>S.R.C - Universidad de Pamplona</h1>
-        <p>Reporte de ocupación · {{ $desde->toDateString() }} a {{ $hasta->toDateString() }}</p>
-        <p>Estado: {{ $estado ?: 'Todos' }} · Aula: {{ $aula ? $aula->bloque . ' · ' . $aula->nombre : 'Todas las aulas' }}</p>
-        <p>Generado: {{ now()->format('d/m/Y H:i') }} · Usuario: {{ $generadoPor ?: 'Sistema' }}</p>
+        <table class="header-brand">
+            <tr>
+                <td style="width:60px;padding-right:12px;vertical-align:middle;">
+                    <img class="header-logo" src="{{ $logoPath }}" alt="Escudo de la Universidad de Pamplona">
+                </td>
+                <td style="vertical-align:middle;">
+                    <h1>S.R.C - Universidad de Pamplona</h1>
+                    <p>Reporte de ocupación · {{ $desde->toDateString() }} a {{ $hasta->toDateString() }}</p>
+                    <p>Estado: {{ $estado ?: 'Todos' }} · Aula: {{ $aula ? $aula->bloque . ' · ' . $aula->nombre : 'Todas las aulas' }}</p>
+                    <p>Generado: {{ now()->format('d/m/Y H:i') }} · Usuario: {{ $generadoPor ?: 'Sistema' }}</p>
+                </td>
+            </tr>
+        </table>
     </div>
 
     <table class="kpis">

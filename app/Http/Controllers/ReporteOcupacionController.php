@@ -85,6 +85,7 @@ class ReporteOcupacionController extends Controller
             'aula' => $aula,
             'estado' => $estado,
             'generadoPor' => auth()->user()?->name,
+            'logoPath' => public_path('vendor/adminlte/dist/img/logo.png'),
         ])->setPaper('a4', 'landscape');
 
         $nombre = 'ocupacion-'.$desde->toDateString().'-a-'.$hasta->toDateString().'.pdf';

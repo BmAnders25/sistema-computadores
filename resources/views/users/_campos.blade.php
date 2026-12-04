@@ -61,12 +61,22 @@
         </div>
         <div class="src-form-field">
             <label for="password">{{ $esEdicion ? 'Nueva contraseña' : 'Contraseña' }}{{ $esEdicion ? '' : ' *' }}</label>
-            <input class="src-form-control" id="password" name="password" type="password" placeholder="{{ $esEdicion ? 'Déjala en blanco para no cambiarla' : 'Mínimo 8 caracteres' }}" autocomplete="new-password" {{ $esEdicion ? '' : 'required' }}>
+            <div class="input-group src-password-input-group">
+                <input class="src-form-control" id="password" name="password" type="password" data-toggle-password placeholder="{{ $esEdicion ? 'Déjala en blanco para no cambiarla' : 'Mínimo 8 caracteres' }}" autocomplete="new-password" {{ $esEdicion ? '' : 'required' }}>
+                <div class="input-group-append">
+                    <span class="input-group-text"><i class="fas fa-lock" aria-hidden="true"></i></span>
+                </div>
+            </div>
             @error('password')<span class="src-form-error">{{ $message }}</span>@enderror
         </div>
         <div class="src-form-field">
             <label for="confirm-password">{{ $esEdicion ? 'Confirmar nueva contraseña' : 'Confirmar contraseña' }}{{ $esEdicion ? '' : ' *' }}</label>
-            <input class="src-form-control" id="confirm-password" name="confirm-password" type="password" placeholder="Repite la contraseña" autocomplete="new-password" {{ $esEdicion ? '' : 'required' }}>
+            <div class="input-group src-password-input-group">
+                <input class="src-form-control" id="confirm-password" name="confirm-password" type="password" data-toggle-password placeholder="Repite la contraseña" autocomplete="new-password" {{ $esEdicion ? '' : 'required' }}>
+                <div class="input-group-append">
+                    <span class="input-group-text"><i class="fas fa-lock" aria-hidden="true"></i></span>
+                </div>
+            </div>
             @error('confirm-password')<span class="src-form-error">{{ $message }}</span>@enderror
         </div>
         <div class="src-form-field src-form-field-full">
@@ -78,3 +88,5 @@
         </div>
     </div>
 </section>
+
+@include('partials.toggle-password-script')

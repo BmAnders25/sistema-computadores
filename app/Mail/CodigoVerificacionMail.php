@@ -12,11 +12,14 @@ class CodigoVerificacionMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Tu código de verificación - S.R.C.');
+        return new Envelope(subject: 'Tu código de verificación S.R.C.');
     }
 
     public function content(): Content
     {
-        return new Content(view: 'emails.codigo-verificacion');
+        return new Content(
+            view: 'emails.codigo-verificacion',
+            text: 'emails.codigo-verificacion-texto',
+        );
     }
 }

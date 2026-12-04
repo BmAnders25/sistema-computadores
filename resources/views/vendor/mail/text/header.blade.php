@@ -1,1 +1,1 @@
-{{ $slot }}: {{ $url }}
+S.R.C. · Universidad de Pamplona

@@ -107,8 +107,23 @@ body,
     letter-spacing: 0.04em;
 }
 
-.brand-link .brand-image {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+.brand-link .src-logo,
+.preloader .src-logo,
+.src-logo {
+    display: inline-block;
+    width: auto !important;
+    height: 40px !important;
+    max-width: 100%;
+    max-height: 40px !important;
+    object-fit: contain;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+.login-logo .src-logo--large,
+.src-logo--large {
+    height: 70px !important;
+    max-height: 70px !important;
 }
 
 .sidebar {
@@ -531,7 +546,8 @@ body.register-page {
 }
 
 .login-page .btn-acceder,
-.login-page .btn-verificar {
+.login-page .btn-verificar,
+.login-page .btn-restablecer {
     color: #fff !important;
     background-color: var(--src-red) !important;
     border-color: var(--src-red) !important;
@@ -539,9 +555,43 @@ body.register-page {
 }
 
 .login-page .btn-acceder:hover,
-.login-page .btn-verificar:hover {
+.login-page .btn-verificar:hover,
+.login-page .btn-restablecer:hover,
+.login-page .btn-restablecer:focus-visible {
     background-color: var(--src-red-hover) !important;
     border-color: var(--src-red-hover) !important;
+}
+
+.login-page .btn-restablecer {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    width: 100%;
+    min-height: 48px;
+    font-weight: 700;
+    text-align: center;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.login-page .btn-restablecer:focus-visible {
+    outline: 3px solid rgba(166, 38, 46, 0.35);
+    outline-offset: 3px;
+}
+
+.login-page .password-form-description {
+    margin: 0 0 1.15rem;
+    color: #fff !important;
+    font-size: 0.95rem;
+    line-height: 1.55;
+}
+
+.login-page .password-form-label {
+    display: block;
+    margin-bottom: 0.4rem;
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 600;
 }
 
 .login-page .btn-resend-link .highlight-text {
@@ -603,12 +653,6 @@ body.register-page {
     line-height: 1.2;
 }
 
-.two-factor-page .login-logo img {
-    width: 50px;
-    height: 50px;
-    object-fit: contain;
-}
-
 .two-factor-page .login-box .card {
     margin: 0 !important;
     background: transparent !important;
@@ -655,6 +699,7 @@ body.register-page {
     border-radius: 10px;
     font-size: 0.95rem;
     line-height: 1.5;
+    overflow-wrap: anywhere;
 }
 
 .two-factor-page .form-control-code {
@@ -1566,6 +1611,79 @@ body.register-page {
     .src-dashboard-shortcuts {
         grid-template-columns: 1fr;
     }
+}
+
+.login-box {
+    box-sizing: border-box;
+    max-width: calc(100vw - 24px);
+}
+
+.input-group:has(.password-toggle-button) {
+    position: relative;
+}
+
+.input-group:has(.password-toggle-button) > input[data-toggle-password] {
+    padding-right: 2.5rem;
+}
+
+.input-group:has(.password-toggle-button) > .input-group-append > .input-group-text:not(.password-toggle-button) {
+    width: 44px;
+    justify-content: center;
+}
+
+.input-group .input-group-append .password-toggle-button {
+    position: absolute !important;
+    top: 50%;
+    right: 44px;
+    z-index: 5;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    color: #6c757d !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    transform: translateY(-50%);
+    cursor: pointer;
+}
+
+.input-group .input-group-append .password-toggle-button:hover,
+.input-group .input-group-append .password-toggle-button:focus-visible,
+.input-group .input-group-append .password-toggle-button:active {
+    color: #7B1E24 !important;
+    background: transparent !important;
+}
+
+.input-group .input-group-append .password-toggle-button:focus-visible {
+    border-radius: 50% !important;
+    outline: 2px solid rgba(123, 30, 36, 0.45);
+    outline-offset: -2px;
+}
+
+.input-group:has(> input.is-invalid[data-toggle-password]) > input[data-toggle-password] {
+    padding-right: 4.75rem;
+}
+
+.input-group:has(> input.is-invalid[data-toggle-password]) .password-toggle-button {
+    right: calc(44px + 2.25rem);
+}
+
+.src-password-input-group .src-form-control {
+    flex: 1 1 0%;
+    min-width: 0;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.src-password-input-group .input-group-text {
+    min-height: 42px;
+    color: #fff;
+    background-color: #7B1E24;
+    border: 1px solid #7B1E24;
 }
 
 @media (max-width: 575.98px) {

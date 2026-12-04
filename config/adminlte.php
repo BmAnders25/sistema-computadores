@@ -11,6 +11,9 @@ $herramientasPruebaMenu = env('APP_ENV', 'production') === 'local'
     ]]
     : [];
 
+$srcLogoPath = 'vendor/adminlte/dist/img/logo.png';
+$srcLogoUrl = $srcLogoPath.'?v='.filemtime(public_path($srcLogoPath));
+
 return [
 
     /*
@@ -41,7 +44,7 @@ return [
     |
     */
 
-    'use_ico_only' => true,
+    'use_ico_only' => false,
     'use_full_favicon' => false,
 
     /*
@@ -75,11 +78,11 @@ return [
     */
 
     'logo' => '<b>S.R.C</b>',
-    'logo_img' => 'vendor/adminlte/dist/img/logo.png',
-    'logo_img_class' => 'brand-image img-circle elevation-3',
+    'logo_img' => $srcLogoUrl,
+    'logo_img_class' => 'brand-image src-logo',
     'logo_img_xl' => null,
     'logo_img_xl_class' => 'brand-image-xs',
-    'logo_img_alt' => 'logo',
+    'logo_img_alt' => 'Escudo de la Universidad de Pamplona',
 
     /*
     |--------------------------------------------------------------------------
@@ -97,11 +100,11 @@ return [
     'auth_logo' => [
         'enabled' => true,
         'img' => [
-            'path' => 'vendor/adminlte/dist/img/logo.png',
-            'alt' => 'S.R.C Logo',
-            'class' => '',
-            'width' => 50,
-            'height' => 50,
+            'path' => $srcLogoUrl,
+            'alt' => 'Escudo de la Universidad de Pamplona',
+            'class' => 'src-logo src-logo--large',
+            'width' => null,
+            'height' => 70,
         ],
     ],
 
@@ -120,11 +123,11 @@ return [
     'preloader' => [
         'enabled' => false,
         'img' => [
-            'path' => 'vendor/adminlte/dist/img/fralgom-icon.png',
-            'alt' => 'AdminLTE Preloader Image',
+            'path' => $srcLogoUrl,
+            'alt' => 'Escudo de la Universidad de Pamplona',
             'effect' => 'animation__shake',
-            'width' => 60,
-            'height' => 60,
+            'width' => null,
+            'height' => 40,
         ],
     ],
 
@@ -430,7 +433,7 @@ return [
         // --- Configuración ---
         ['header' => 'CONFIGURACIÓN / ADMINISTRACIÓN', 'classes' => 'text-uppercase text-light small fw-semibold'],
         [
-            'text' => 'Información institucional',
+            'text' => 'Información del equipo',
             'route' => 'configuracion.index',
             'icon' => 'fas fa-university',
             'icon_color' => 'white',

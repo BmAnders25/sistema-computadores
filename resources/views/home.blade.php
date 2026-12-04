@@ -24,7 +24,7 @@
 @section('footer')
     <div class="text-center text-muted">
         <p>
-            <img src="{{ asset('vendor/adminlte/dist/img/logo.png') }}" alt="Logo UP" style=" max-height: 70px; border-radius: 15px" class="mr-2"> 
+            <img src="{{ asset('vendor/adminlte/dist/img/logo.png') }}?v={{ filemtime(public_path('vendor/adminlte/dist/img/logo.png')) }}" alt="Escudo de la Universidad de Pamplona" class="mr-2 src-logo src-logo--large">
             © {{ date('Y') }} S.R.C - Sistema de Reserva de Computadores - Universidad de Pamplona Sede Villa del Rosario. Todos los derechos reservados.
         </p>
     </div>

@@ -47,10 +47,7 @@
 }
 
 .main-sidebar .brand-image {
-  max-height: 46px;
   margin-right: 10px;
-  object-fit: contain;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.16));
 }
 
 .main-sidebar .brand-text {

@@ -17,7 +17,7 @@
     <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
         <div class="modal-content">
             <header class="modal-header text-white" style="background:#8e1921;">
-                <h2 class="modal-title h5 mb-0" id="{{ $modalId }}-title">Aplicar sanción / suspensión de cuenta</h2>
+                <h2 class="modal-title h5 mb-0" id="{{ $modalId }}-title" style="color:#fff !important;">Aplicar sanción / suspensión de cuenta</h2>
                 <button type="button" class="close text-white" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
             </header>
             <form class="src-sanction-form" method="POST" action="{{ route('users.sanciones.store', $user) }}" data-sanction-form>

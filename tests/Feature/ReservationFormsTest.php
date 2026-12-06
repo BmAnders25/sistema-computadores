@@ -197,6 +197,7 @@ class ReservationFormsTest extends TestCase
             ->withSession(['two_factor_passed' => true])
             ->post(route('reservas.store'), [
                 'tipo' => 'equipo',
+                'motivo' => 'Prueba de reserva de computador',
                 'fecha' => $date,
                 'bloque_horario_id' => $block->id,
                 'computador_id' => $computador->id,
@@ -282,6 +283,7 @@ class ReservationFormsTest extends TestCase
             ->withSession(['two_factor_passed' => true])
             ->post(route('reservas.store'), [
                 'tipo' => 'aula',
+                'motivo' => 'Actividad académica de prueba',
                 'fecha' => today()->addDay()->toDateString(),
                 'bloque_horario_id' => $block->id,
                 'aula_id' => $aula->id,
@@ -327,6 +329,7 @@ class ReservationFormsTest extends TestCase
             ->withSession(['two_factor_passed' => true])
             ->post(route('reservas.store'), [
                 'tipo' => 'equipo',
+                'motivo' => 'Prueba para guardar la notificación',
                 'fecha' => today()->addDay()->toDateString(),
                 'bloque_horario_id' => $block->id,
                 'computador_id' => $computador->id,
@@ -386,6 +389,7 @@ class ReservationFormsTest extends TestCase
                 ->withSession(['two_factor_passed' => true])
                 ->post(route('reservas.store'), [
                     'tipo' => 'equipo',
+                    'motivo' => 'Prueba de límite de correo',
                     'fecha' => '2026-11-23',
                     'bloque_horario_id' => $block->id,
                     'computador_id' => $computador->id,
@@ -819,6 +823,7 @@ class ReservationFormsTest extends TestCase
                     ->withSession(['two_factor_passed' => true])
                     ->post(route('reservas.store'), [
                         'tipo' => 'equipo',
+                        'motivo' => 'Prueba del recordatorio de inicio',
                         'fecha' => '2026-11-22',
                         'bloque_horario_id' => $block->id,
                         'computador_id' => $computer->id,

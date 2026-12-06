@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Reserva extends Model
 {
@@ -12,7 +14,7 @@ class Reserva extends Model
 
     protected $fillable = [
         'user_id', 'computador_id', 'aula_id', 'bloque_horario_id', 'fecha',
-        'estado', 'entregado_at', 'devuelto_at', 'clave_unica',
+        'estado', 'motivo', 'entregado_at', 'entregado_por_user_id', 'devuelto_at', 'clave_unica',
     ];
 
     protected $casts = [
@@ -67,6 +69,16 @@ class Reserva extends Model
     public function bloque()
     {
         return $this->belongsTo(BloqueHorario::class, 'bloque_horario_id');
+    }
+
+    public function entregadoPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'entregado_por_user_id');
+    }
+
+    public function informeUso(): HasOne
+    {
+        return $this->hasOne(InformeUsoEquipo::class);
     }
 
     public function scopeActivas($query)

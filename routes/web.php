@@ -9,6 +9,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DisponibilidadController;
 use App\Http\Controllers\EntregaController;
 use App\Http\Controllers\HerramientasPruebaController;
+use App\Http\Controllers\InformeUsoController;
 use App\Http\Controllers\LogoutController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\PermissionController;
@@ -21,6 +22,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Auth::routes(['register' => false]);
+
+Route::get('/tickets/reservas/{reserva}/validar', [ReservaController::class, 'validarTicket'])
+    ->middleware(['signed', 'throttle:30,1'])
+    ->name('tickets.reservas.validar');
 
 // Segundo factor: requiere sesión, pero NO el middleware two-factor (evita bucle)
 Route::middleware('auth')->group(function () {
@@ -42,6 +47,10 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
         ->name('entregas.entregar');
     Route::post('/entregas/{reserva}/devolver', [EntregaController::class, 'registrarDevolucion'])
         ->name('entregas.devolver');
+    Route::get('/informes-uso', [InformeUsoController::class, 'index'])
+        ->name('informes-uso.index');
+    Route::get('/informes-uso/{informeUso}', [InformeUsoController::class, 'show'])
+        ->name('informes-uso.show');
     Route::redirect('/home', '/');
 
     Route::get('/profile', fn () => view('profile'))->name('profile');
@@ -77,6 +86,8 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
         'bloques-horarios' => 'bloqueHorario',
     ]);
     Route::resource('reservas', ReservaController::class);
+    Route::get('/reservas/{reserva}/ticket', [ReservaController::class, 'ticket'])
+        ->name('reservas.ticket');
     Route::post('/reservas/{reserva}/no-presentada', [ReservaController::class, 'marcarNoPresentada'])
         ->middleware(['permission:registrar-entregas', 'role:Celador|Administracion'])
         ->name('reservas.no-presentada');

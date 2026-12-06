@@ -236,6 +236,30 @@
                             <p id="srcSelectionError" class="src-booking-field-error" role="alert" hidden></p>
                         </div>
                     </section>
+
+                    <section class="src-booking-step" aria-labelledby="booking-step-purpose">
+                        <div class="src-booking-step-body">
+                            <div class="src-booking-step-heading">
+                                <span class="src-booking-step-number">4</span>
+                                <div>
+                                    <h2 id="booking-step-purpose">Finalidad de uso</h2>
+                                    <p>Indica brevemente para qué necesitas el recurso.</p>
+                                </div>
+                            </div>
+                            <label class="src-booking-field-label" for="motivo">Motivo de la reserva</label>
+                            <textarea
+                                class="form-control src-booking-purpose-input"
+                                id="motivo"
+                                name="motivo"
+                                rows="3"
+                                maxlength="1000"
+                                required
+                            >{{ old('motivo') }}</textarea>
+                            @error('motivo')
+                                <span class="src-booking-field-error">{{ $message }}</span>
+                            @enderror
+                        </div>
+                    </section>
                 </div>
 
                 <aside class="src-booking-summary" aria-labelledby="srcSummaryHeading">

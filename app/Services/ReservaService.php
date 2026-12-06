@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class ReservaService
 {
-    public function reservarEquipo(User $user, int $computadorId, string $fecha, int $bloqueId): Reserva
+    public function reservarEquipo(User $user, int $computadorId, string $fecha, int $bloqueId, ?string $motivo = null): Reserva
     {
         $fecha = Carbon::parse($fecha)->toDateString();
         $bloque = BloqueHorario::where('activo', true)->findOrFail($bloqueId);
@@ -22,7 +22,7 @@ class ReservaService
         $this->validarVentana($fecha, $bloque);
         $this->validarLimiteDiario($user, $fecha);
 
-        return DB::transaction(function () use ($user, $computadorId, $fecha, $bloque) {
+        return DB::transaction(function () use ($user, $computadorId, $fecha, $bloque, $motivo) {
             $computador = Computador::findOrFail($computadorId);
 
             // Se bloquea el aula para serializar reservas concurrentes sobre la misma sala
@@ -50,20 +50,21 @@ class ReservaService
             return $this->crear($user, $fecha, $bloque->id,
                 ['computador_id' => $computador->id],
                 Reserva::claveEquipo($computador->id, $fecha, $bloque->id),
-                'Ese equipo ya fue reservado en ese horario.'
+                'Ese equipo ya fue reservado en ese horario.',
+                $motivo
             );
         });
     }
 
     /** Solo Docente/Administración (se controla con el permiso en el controlador). */
-    public function reservarAula(User $user, int $aulaId, string $fecha, int $bloqueId): Reserva
+    public function reservarAula(User $user, int $aulaId, string $fecha, int $bloqueId, ?string $motivo = null): Reserva
     {
         $fecha = Carbon::parse($fecha)->toDateString();
         $bloque = BloqueHorario::where('activo', true)->findOrFail($bloqueId);
 
         $this->validarVentana($fecha, $bloque);
 
-        return DB::transaction(function () use ($user, $aulaId, $fecha, $bloque) {
+        return DB::transaction(function () use ($user, $aulaId, $fecha, $bloque, $motivo) {
             $aula = Aula::lockForUpdate()->findOrFail($aulaId);
 
             if (! in_array(strtolower($aula->estado), ['activa', 'activo'], true)) {
@@ -87,7 +88,8 @@ class ReservaService
             return $this->crear($user, $fecha, $bloque->id,
                 ['aula_id' => $aula->id],
                 Reserva::claveAula($aula->id, $fecha, $bloque->id),
-                'El aula ya fue reservada en ese horario.'
+                'El aula ya fue reservada en ese horario.',
+                $motivo
             );
         });
     }
@@ -157,14 +159,22 @@ class ReservaService
         }
     }
 
-    private function crear(User $user, string $fecha, int $bloqueId, array $destino, string $clave, string $msgDuplicado): Reserva
-    {
+    private function crear(
+        User $user,
+        string $fecha,
+        int $bloqueId,
+        array $destino,
+        string $clave,
+        string $msgDuplicado,
+        ?string $motivo
+    ): Reserva {
         try {
             return Reserva::create($destino + [
                 'user_id' => $user->id,
                 'bloque_horario_id' => $bloqueId,
                 'fecha' => $fecha,
                 'estado' => 'pendiente',
+                'motivo' => $motivo,
                 'clave_unica' => $clave,
             ]);
         } catch (QueryException $e) {

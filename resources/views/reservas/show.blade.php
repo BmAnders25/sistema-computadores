@@ -12,6 +12,10 @@
         <div class="src-catalog-detail-title-row">
             <h1>Detalle de la reserva #{{ $reserva->id }}</h1>
             <div class="src-catalog-detail-actions">
+                <a class="src-catalog-secondary-action" href="{{ route('reservas.ticket', $reserva) }}"><i class="fas fa-ticket-alt" aria-hidden="true"></i> Ver ticket</a>
+                @if ($reserva->informeUso && auth()->user()->can('ver-entregas'))
+                    <a class="src-catalog-secondary-action" href="{{ route('informes-uso.show', $reserva->informeUso) }}"><i class="fas fa-clipboard-check" aria-hidden="true"></i> Informe de devolución</a>
+                @endif
                 <a class="src-catalog-secondary-action" href="{{ route('reservas.index') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a mis reservas</a>
             </div>
         </div>

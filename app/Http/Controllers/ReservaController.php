@@ -12,12 +12,15 @@ use App\Notifications\ReservaConfirmada;
 use App\Notifications\ReservaNoPresentada;
 use App\Services\EntregaService;
 use App\Services\ReservaService;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -32,7 +35,7 @@ class ReservaController extends Controller
     ) {
         $this->reservaService = $reservaService;
 
-        $this->middleware('permission:ver-reservas', ['only' => ['index', 'show']]);
+        $this->middleware('permission:ver-reservas', ['only' => ['index', 'show', 'ticket']]);
         $this->middleware('permission:crear-reservas', ['only' => ['create', 'store']]);
         $this->middleware('permission:editar-reservas', ['only' => ['edit', 'update']]);
         $this->middleware('permission:cancelar-reservas', ['only' => ['destroy']]);
@@ -134,6 +137,7 @@ class ReservaController extends Controller
             'tipo' => 'required|in:equipo,aula',
             'fecha' => 'required|date|after_or_equal:today',
             'bloque_horario_id' => 'required|exists:bloques_horarios,id',
+            'motivo' => 'required|string|max:1000',
             'computador_id' => 'required_if:tipo,equipo|nullable|exists:computadores,id',
             'aula_id' => 'required_if:tipo,aula|nullable|exists:aulas,id',
         ]);
@@ -146,9 +150,21 @@ class ReservaController extends Controller
                 if (! $user->can('reservar-aulas')) {
                     throw ValidationException::withMessages(['reserva' => 'No tienes permisos para reservar aulas completas.']);
                 }
-                $reserva = $this->reservaService->reservarAula($user, $request->aula_id, $request->fecha, $request->bloque_horario_id);
+                $reserva = $this->reservaService->reservarAula(
+                    $user,
+                    $request->aula_id,
+                    $request->fecha,
+                    $request->bloque_horario_id,
+                    $request->motivo
+                );
             } else {
-                $reserva = $this->reservaService->reservarEquipo($user, $request->computador_id, $request->fecha, $request->bloque_horario_id);
+                $reserva = $this->reservaService->reservarEquipo(
+                    $user,
+                    $request->computador_id,
+                    $request->fecha,
+                    $request->bloque_horario_id,
+                    $request->motivo
+                );
             }
 
             $correoFallido = false;
@@ -231,9 +247,102 @@ class ReservaController extends Controller
             abort(403);
         }
 
-        $reserva->load(['user', 'aula', 'computador.aula', 'bloque']);
+        $reserva->load(['user', 'aula', 'computador.aula', 'bloque', 'informeUso']);
 
         return view('reservas.show', compact('reserva'));
+    }
+
+    public function ticket(Reserva $reserva)
+    {
+        $user = Auth::user();
+        abort_unless(
+            $user->hasRole(['Administracion', 'Celador']) || $reserva->user_id === $user->id,
+            403
+        );
+
+        $reserva->load(['user', 'aula', 'computador.aula', 'bloque']);
+        $expiresAt = now(config('app.timezone'))->addDays(30);
+        if ($reserva->bloque) {
+            $finProgramado = Carbon::parse(
+                $reserva->fecha->toDateString().' '.$reserva->bloque->hora_fin,
+                config('app.timezone')
+            )->addDays(30);
+            if ($finProgramado->greaterThan($expiresAt)) {
+                $expiresAt = $finProgramado;
+            }
+        }
+
+        $urlValidacion = URL::temporarySignedRoute(
+            'tickets.reservas.validar',
+            $expiresAt,
+            ['reserva' => $reserva->getKey()]
+        );
+        $qrSvg = (new QRCode(new QROptions([
+            'outputType' => QRCode::OUTPUT_MARKUP_SVG,
+            'eccLevel' => QRCode::ECC_M,
+            'outputBase64' => false,
+            'scale' => 6,
+        ])))->render($urlValidacion);
+
+        return view('reservas.ticket', compact('reserva', 'urlValidacion', 'qrSvg'));
+    }
+
+    public function validarTicket(Reserva $reserva)
+    {
+        $reserva->loadMissing(['bloque', 'aula', 'computador.aula']);
+        $timezone = config('app.timezone', 'America/Bogota');
+        $finReserva = null;
+
+        if ($reserva->bloque && $reserva->bloque->hora_fin) {
+            $finReserva = Carbon::parse(
+                $reserva->fecha->toDateString().' '.trim((string) $reserva->bloque->hora_fin),
+                $timezone
+            );
+        }
+
+        $resultadoTicket = match ($reserva->estado) {
+            'pendiente' => $finReserva && Carbon::now($timezone)->lessThanOrEqualTo($finReserva)
+                ? 'valido'
+                : 'vencido',
+            'entregada' => 'valido',
+            'devuelta' => 'finalizado',
+            'cancelada' => 'cancelado',
+            'no_show' => 'no_presentada',
+            default => 'no_valido',
+        };
+        $mensajeTicket = match ($resultadoTicket) {
+            'valido' => 'TICKET VÁLIDO',
+            'finalizado' => 'TICKET YA UTILIZADO / FINALIZADO',
+            'cancelado' => 'TICKET CANCELADO / NO VÁLIDO',
+            'no_presentada' => 'RESERVA NO PRESENTADA / TICKET NO VÁLIDO',
+            'vencido' => 'TICKET VENCIDO / FINALIZADO',
+            default => 'TICKET NO VÁLIDO',
+        };
+        $computador = $reserva->computador;
+        $aula = $reserva->aula ?? $computador?->aula;
+        $esComputador = $reserva->computador_id !== null;
+
+        return view('reservas.validacion-ticket', [
+            'reserva' => $reserva,
+            'resultadoTicket' => $resultadoTicket,
+            'mensajeTicket' => $mensajeTicket,
+            'esValido' => $resultadoTicket === 'valido',
+            'tipoRecurso' => $esComputador ? 'Computador' : 'Aula',
+            'nombreRecurso' => $esComputador
+                ? trim(($computador?->marca ?? '').' '.($computador?->modelo ?? '')) ?: 'Computador'
+                : ($aula?->nombre ?? 'Aula completa'),
+            'serialComputador' => $computador?->serial,
+            'ubicacion' => $aula?->bloque,
+            'fechaReserva' => Carbon::parse($reserva->fecha->toDateString(), $timezone)
+                ->locale('es')
+                ->translatedFormat('d M Y'),
+            'horaInicio' => $reserva->bloque
+                ? Carbon::parse($reserva->bloque->hora_inicio, $timezone)->format('H:i')
+                : null,
+            'horaFin' => $reserva->bloque
+                ? Carbon::parse($reserva->bloque->hora_fin, $timezone)->format('H:i')
+                : null,
+        ]);
     }
 
     public function edit(Reserva $reserva)
@@ -301,9 +410,9 @@ class ReservaController extends Controller
         }
 
         if ($estadoNuevo === 'entregada') {
-            $this->entregaService->registrarEntrega($reserva);
+            $this->entregaService->registrarEntrega($reserva, $request->user());
         } elseif ($estadoNuevo === 'devuelta') {
-            $this->entregaService->registrarDevolucion($reserva);
+            $this->entregaService->registrarDevolucion($reserva, $request->user());
         } elseif ($estadoNuevo === 'cancelada' || $estadoNuevo === 'no_show') {
             $reserva->liberar($estadoNuevo);
         }
@@ -345,9 +454,9 @@ class ReservaController extends Controller
         }
     }
 
-    public function confirmarIngreso(Reserva $reserva)
+    public function confirmarIngreso(Request $request, Reserva $reserva)
     {
-        $this->entregaService->registrarEntrega($reserva);
+        $this->entregaService->registrarEntrega($reserva, $request->user());
 
         return back()->with('success', 'Entrega registrada correctamente.');
     }

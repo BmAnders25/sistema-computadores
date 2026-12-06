@@ -188,6 +188,12 @@
                                 <i class="far fa-eye" aria-hidden="true"></i>
                                 Ver detalle
                             </a>
+                            @if ($reserva->user_id === auth()->id() || auth()->user()->hasRole(['Administracion', 'Celador']))
+                                <a class="src-reservation-detail-button" href="{{ route('reservas.ticket', $reserva) }}">
+                                    <i class="fas fa-ticket-alt" aria-hidden="true"></i>
+                                    Ver ticket
+                                </a>
+                            @endif
 
                             @if ($reserva->estado === 'pendiente')
                                 @can('aprobar-reservas')

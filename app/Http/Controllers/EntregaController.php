@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\InformeUsoEquipo;
 use App\Models\Reserva;
 use App\Services\EntregaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class EntregaController extends Controller
@@ -57,7 +59,7 @@ class EntregaController extends Controller
             });
         }
 
-        $reservas = $query->with(['user', 'aula', 'computador.aula', 'bloque'])
+        $reservas = $query->with(['user', 'aula', 'computador.aula', 'bloque', 'informeUso'])
             ->latest('created_at')
             ->latest('id')
             ->paginate($this->catalogPerPage($request))
@@ -72,16 +74,27 @@ class EntregaController extends Controller
         ));
     }
 
-    public function registrarEntrega(Reserva $reserva): RedirectResponse
+    public function registrarEntrega(Request $request, Reserva $reserva): RedirectResponse
     {
-        $this->entregaService->registrarEntrega($reserva);
+        $this->entregaService->registrarEntrega($reserva, $request->user());
 
         return back()->with('success', 'Entrega registrada correctamente.');
     }
 
-    public function registrarDevolucion(Reserva $reserva): RedirectResponse
+    public function registrarDevolucion(Request $request, Reserva $reserva): RedirectResponse
     {
-        $this->entregaService->registrarDevolucion($reserva);
+        $tipoComponente = InformeUsoEquipo::tipoComponenteParaReserva($reserva);
+        $componentesPermitidos = InformeUsoEquipo::COMPONENTES_POR_TIPO[$tipoComponente];
+        $inspeccion = $request->validate([
+            'resultado_revision' => ['nullable', Rule::in(['completo_sin_novedades', 'con_novedad'])],
+            'tipo_novedad' => ['required_if:resultado_revision,con_novedad', Rule::in(array_keys(InformeUsoEquipo::TIPOS_NOVEDAD))],
+            'nivel_gravedad' => ['required_if:resultado_revision,con_novedad', Rule::in(array_keys(InformeUsoEquipo::NIVELES_GRAVEDAD))],
+            'componentes_novedad' => ['required_if:resultado_revision,con_novedad', 'array', 'min:1'],
+            'componentes_novedad.*' => ['string', Rule::in($componentesPermitidos)],
+            'observaciones' => ['required_if:resultado_revision,con_novedad', 'nullable', 'string', 'max:2000'],
+            'marcar_mantenimiento' => ['nullable', 'boolean'],
+        ]);
+        $this->entregaService->registrarDevolucion($reserva, $request->user(), $inspeccion);
 
         return back()->with('success', 'Devolución registrada correctamente.');
     }

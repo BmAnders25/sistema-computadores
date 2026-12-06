@@ -4,9 +4,9 @@
 
 @section('content_header')
     <x-src-page-hero
-        eyebrow="Control de equipos"
+        eyebrow="Control de reservas"
         title="Entregas y devoluciones"
-        description="Registra la salida y el regreso de cada computador reservado."
+        description="Registra la entrega y devolución de computadores y aulas reservadas."
         icon="fas fa-hand-holding" />
 @stop
 
@@ -20,17 +20,17 @@
             <article class="src-delivery-kpi src-delivery-kpi-ready">
                 <div class="src-delivery-kpi-label"><span></span>Por entregar</div>
                 <strong>{{ $porEntregar }}</strong>
-                <small>Equipos listos para salida</small>
+                <small>Reservas listas para entrega</small>
             </article>
             <article class="src-delivery-kpi src-delivery-kpi-in-use">
                 <div class="src-delivery-kpi-label"><span></span>En uso actualmente</div>
                 <strong>{{ $enUso }}</strong>
-                <small>Equipos en manos de usuarios</small>
+                <small>Recursos en manos de usuarios</small>
             </article>
             <article class="src-delivery-kpi src-delivery-kpi-finished">
                 <div class="src-delivery-kpi-label"><span></span>Devueltos / Finalizados</div>
                 <strong>{{ $finalizadas }}</strong>
-                <small>Entregas completadas</small>
+                <small>Reservas finalizadas</small>
             </article>
         </section>
 
@@ -49,7 +49,7 @@
                 <button type="button" class="src-delivery-tab {{ $selectedEstado === '' ? 'is-active' : '' }}" data-delivery-filter="all" data-delivery-query-value="" aria-pressed="{{ $selectedEstado === '' ? 'true' : 'false' }}">
                     Todas <span>{{ $totalReservas }}</span>
                 </button>
-                <button type="button" class="src-delivery-tab {{ $selectedEstado === 'confirmada' ? 'is-active' : '' }}" data-delivery-filter="confirmed" data-delivery-query-value="confirmada" aria-pressed="{{ $selectedEstado === 'confirmada' ? 'true' : 'false' }}">
+                <button type="button" class="src-delivery-tab {{ $selectedEstado === 'pendiente' ? 'is-active' : '' }}" data-delivery-filter="pending" data-delivery-query-value="pendiente" aria-pressed="{{ $selectedEstado === 'pendiente' ? 'true' : 'false' }}">
                     Por entregar <span>{{ $porEntregar }}</span>
                 </button>
                 <button type="button" class="src-delivery-tab {{ $selectedEstado === 'entregada' ? 'is-active' : '' }}" data-delivery-filter="in-use" data-delivery-query-value="entregada" aria-pressed="{{ $selectedEstado === 'entregada' ? 'true' : 'false' }}">
@@ -62,8 +62,8 @@
 
             <label class="src-delivery-search" for="deliverySearch">
                 <i class="fas fa-search" aria-hidden="true"></i>
-                <span class="sr-only">Buscar por usuario, serial o laboratorio</span>
-                <input type="search" id="deliverySearch" name="search" value="{{ request()->query('search', '') }}" placeholder="Buscar por usuario, serial, aula..." autocomplete="off">
+                <span class="sr-only">Buscar por usuario, computador o aula</span>
+                <input type="search" id="deliverySearch" name="search" value="{{ request()->query('search', '') }}" placeholder="Buscar por usuario, computador o aula..." autocomplete="off">
             </label>
         </form>
 
@@ -72,10 +72,17 @@
                 @php
                     $nombreUsuario = $reserva->user->name ?? 'Usuario no disponible';
                     $correoUsuario = $reserva->user->email ?? '';
-                    $nombreEquipo = trim(($reserva->computador->marca ?? 'Computador') . ' ' . ($reserva->computador->modelo ?? ''));
-                    $serial = $reserva->computador->serial ?? 'Sin serial';
-                    $bloqueUbicacion = $reserva->computador->aula->bloque ?? 'Sin bloque';
-                    $aulaUbicacion = $reserva->computador->aula->nombre ?? 'Sin laboratorio';
+                    $esReservaAula = $reserva->aula_id !== null;
+                    $nombreEquipo = $esReservaAula
+                        ? 'Aula completa · '.($reserva->aula->nombre ?? 'Aula')
+                        : trim(($reserva->computador->marca ?? 'Computador').' '.($reserva->computador->modelo ?? ''));
+                    $serial = $esReservaAula ? 'Reserva de aula' : ($reserva->computador->serial ?? 'Sin serial');
+                    $bloqueUbicacion = $esReservaAula
+                        ? ($reserva->aula->bloque ?? 'Sin bloque')
+                        : ($reserva->computador->aula->bloque ?? 'Sin bloque');
+                    $aulaUbicacion = $esReservaAula
+                        ? ($reserva->aula->nombre ?? 'Sin aula')
+                        : ($reserva->computador->aula->nombre ?? 'Sin laboratorio');
                     $iniciales = collect(preg_split('/\s+/', trim($nombreUsuario)) ?: [])
                         ->filter()
                         ->take(2)
@@ -95,7 +102,7 @@
                             ->diffInMinutes(\Illuminate\Support\Carbon::parse($reserva->bloque->hora_fin)) / 60)
                         : 0;
                     $filtroEstado = match ($reserva->estado) {
-                        'confirmada' => 'confirmed',
+                        'pendiente' => 'pending',
                         'entregada' => 'in-use',
                         default => 'finished',
                     };
@@ -125,7 +132,7 @@
 
                         <div class="src-delivery-equipment">
                             <span class="src-delivery-equipment-icon" aria-hidden="true">
-                                <i class="fas fa-desktop"></i>
+                                <i class="fas {{ $esReservaAula ? 'fa-door-open' : 'fa-desktop' }}"></i>
                             </span>
                             <div>
                                 <strong>{{ $nombreEquipo }}</strong>
@@ -152,7 +159,7 @@
                     </div>
 
                     <div class="src-delivery-actions">
-                        @if ($reserva->estado === 'confirmada')
+                        @if ($reserva->estado === 'pendiente')
                             <span class="src-delivery-badge src-delivery-badge-{{ $reserva->estado_color }}">
                                 <span aria-hidden="true"></span>{{ $reserva->estado_etiqueta }}
                             </span>
@@ -186,8 +193,8 @@
             @empty
                 <div class="src-delivery-empty">
                     <i class="fas fa-hand-holding" aria-hidden="true"></i>
-                    <strong>No hay reservas de computadores</strong>
-                    <span>Las reservas confirmadas, en uso y finalizadas aparecerán aquí.</span>
+                    <strong>No hay reservas por atender</strong>
+                    <span>Las reservas pendientes, en uso y finalizadas de computadores y aulas aparecerán aquí.</span>
                 </div>
             @endforelse
 
@@ -195,7 +202,7 @@
                 <div class="src-delivery-empty src-delivery-filter-empty" id="deliveryFilterEmpty" hidden>
                     <i class="fas fa-search" aria-hidden="true"></i>
                     <strong>No encontramos registros</strong>
-                    <span>Prueba con otro estado, nombre, serial o laboratorio.</span>
+                    <span>Prueba con otro estado, nombre, serial o aula.</span>
                 </div>
             @endif
         </section>

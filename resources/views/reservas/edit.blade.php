@@ -38,7 +38,7 @@
                     <div class="src-form-field src-form-field-full">
                         <label for="estado">Estado de la reserva <span aria-hidden="true">*</span></label>
                         <select name="estado" id="estado" class="src-form-control" required>
-                            @foreach (['pendiente', 'confirmada', 'entregada', 'devuelta', 'cancelada', 'no_show'] as $estado)
+                            @foreach (\App\Models\Reserva::ESTADOS as $estado)
                                 @php($estadoOpcion = \App\Models\Reserva::make(['estado' => $estado]))
                                 <option value="{{ $estado }}" {{ old('estado', $reserva->estado) == $estado ? 'selected' : '' }}>
                                     {{ $estadoOpcion->estado_etiqueta }}

@@ -6,7 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Reserva extends Model
 {
-    public const ACTIVAS = ['pendiente', 'confirmada', 'entregada'];
+    public const ESTADOS = ['pendiente', 'entregada', 'devuelta', 'cancelada', 'no_show'];
+
+    public const ACTIVAS = ['pendiente', 'entregada'];
 
     protected $fillable = [
         'user_id', 'computador_id', 'aula_id', 'bloque_horario_id', 'fecha',
@@ -32,7 +34,6 @@ class Reserva extends Model
             'devuelta' => 'Devuelta',
             'cancelada' => 'Cancelada',
             'no_show' => 'No se presentó',
-            'confirmada' => 'Confirmada (legado)',
             default => ucfirst((string) $this->estado),
         };
     }
@@ -44,7 +45,6 @@ class Reserva extends Model
             'entregada' => 'in-use',
             'devuelta' => 'returned',
             'cancelada', 'no_show' => 'cancelled',
-            'confirmada' => 'muted',
             default => 'muted',
         };
     }

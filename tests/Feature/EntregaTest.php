@@ -9,7 +9,6 @@ use App\Models\Reserva;
 use App\Models\User;
 use App\Notifications\ReservaEstadoActualizado;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -66,30 +65,20 @@ class EntregaTest extends TestCase
             'clave_unica' => Reserva::claveEquipo($computador->id, today()->subDay()->toDateString(), $bloque->id),
         ]);
 
-        if (DB::getDriverName() === 'mysql') {
-            $this->actingAs($staff)
-                ->withSession(['two_factor_passed' => true])
-                ->from(route('reservas.index'))
-                ->patch(route('reservas.confirmar', $reserva))
-                ->assertRedirect(route('reservas.index'))
-                ->assertSessionHas('success');
+        $this->actingAs($staff)
+            ->withSession(['two_factor_passed' => true])
+            ->get(route('entregas.index'))
+            ->assertOk()
+            ->assertSee($student->email)
+            ->assertSee($computador->serial)
+            ->assertSee('Reservada');
 
-            $reserva->refresh();
-            $this->assertSame('confirmada', $reserva->estado);
-
-            $this->actingAs($staff)
-                ->withSession(['two_factor_passed' => true])
-                ->from(route('entregas.index'))
-                ->post(route('entregas.entregar', $reserva))
-                ->assertRedirect(route('entregas.index'))
-                ->assertSessionHas('success');
-        } else {
-            $reserva->update([
-                'estado' => 'entregada',
-                'entregado_at' => now(),
-            ]);
-            $computador->update(['estado' => 'prestado']);
-        }
+        $this->actingAs($staff)
+            ->withSession(['two_factor_passed' => true])
+            ->from(route('entregas.index'))
+            ->post(route('entregas.entregar', $reserva))
+            ->assertRedirect(route('entregas.index'))
+            ->assertSessionHas('success');
 
         $deliveryIndex = $this->actingAs($staff)
             ->withSession(['two_factor_passed' => true])
@@ -97,7 +86,7 @@ class EntregaTest extends TestCase
             ->assertOk()
             ->assertSee($student->email)
             ->assertSee($computador->serial);
-        $deliveryIndex->assertSee(DB::getDriverName() === 'mysql' ? 'Confirmada' : 'En uso');
+        $deliveryIndex->assertSee('En uso');
 
         $reserva->refresh();
         $computador->refresh();
@@ -233,6 +222,136 @@ class EntregaTest extends TestCase
             ->assertSee($targetUser->email)
             ->assertSee('Mostrando del 1 al 1 de 1 registros')
             ->assertSee('name="search" value="target-delivery@example.test"', false);
+    }
+
+    public function test_classroom_reservation_uses_the_same_delivery_and_return_lifecycle(): void
+    {
+        Notification::fake();
+        $staff = $this->createUserWithPermissions([
+            'ver-entregas',
+            'registrar-entregas',
+            'registrar-devoluciones',
+        ]);
+        $staff->assignRole(Role::firstOrCreate([
+            'name' => 'Celador',
+            'guard_name' => 'web',
+        ]));
+        $student = User::factory()->create(['estado' => 'activo']);
+        $aula = Aula::create([
+            'bloque' => 'Bloque B',
+            'nombre' => 'LAB-AULA-ENTREGA',
+            'capacidad' => 24,
+            'estado' => 'activo',
+        ]);
+        $bloque = BloqueHorario::create([
+            'nombre' => 'Bloque aula 10:00 - 12:00',
+            'hora_inicio' => '10:00',
+            'hora_fin' => '12:00',
+            'activo' => true,
+        ]);
+        $fecha = today()->addDay()->toDateString();
+        $reserva = Reserva::create([
+            'user_id' => $student->id,
+            'aula_id' => $aula->id,
+            'bloque_horario_id' => $bloque->id,
+            'fecha' => $fecha,
+            'estado' => 'pendiente',
+            'clave_unica' => Reserva::claveAula($aula->id, $fecha, $bloque->id),
+        ]);
+
+        $this->actingAs($staff)
+            ->withSession(['two_factor_passed' => true])
+            ->get(route('entregas.index'))
+            ->assertOk()
+            ->assertSee('Aula completa · LAB-AULA-ENTREGA')
+            ->assertSee('Reservada');
+
+        $this->post(route('entregas.entregar', $reserva))
+            ->assertRedirect(route('entregas.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('reservas', [
+            'id' => $reserva->id,
+            'estado' => 'entregada',
+            'clave_unica' => Reserva::claveAula($aula->id, $fecha, $bloque->id),
+        ]);
+        $this->assertNotNull($reserva->fresh()->entregado_at);
+        Notification::assertSentTo(
+            $student,
+            ReservaEstadoActualizado::class,
+            fn (ReservaEstadoActualizado $notification): bool => $notification->toArray($student)['tipo'] === 'entregada'
+        );
+
+        $this->post(route('entregas.devolver', $reserva))
+            ->assertRedirect(route('entregas.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('reservas', [
+            'id' => $reserva->id,
+            'estado' => 'devuelta',
+            'clave_unica' => null,
+        ]);
+        $this->assertNotNull($reserva->fresh()->devuelto_at);
+        Notification::assertSentTo(
+            $student,
+            ReservaEstadoActualizado::class,
+            fn (ReservaEstadoActualizado $notification): bool => $notification->toArray($student)['tipo'] === 'devuelta'
+        );
+        Notification::assertSentToTimes($student, ReservaEstadoActualizado::class, 2);
+    }
+
+    public function test_delivery_index_orders_newer_reservations_before_schedule_dates(): void
+    {
+        $staff = $this->createUserWithPermissions(['ver-entregas']);
+        $olderOwner = User::factory()->create(['estado' => 'activo']);
+        $recentOwner = User::factory()->create(['estado' => 'activo']);
+        $aula = Aula::create([
+            'bloque' => 'Bloque A',
+            'nombre' => 'LAB-ORDEN-RECIENTE',
+            'capacidad' => 24,
+            'estado' => 'activo',
+        ]);
+        $computer = Computador::create([
+            'serial' => 'ORDEN-ANTIGUO-01',
+            'aula_id' => $aula->id,
+            'tipo_equipo' => 'escritorio',
+            'marca' => 'Dell',
+            'modelo' => 'OptiPlex',
+            'estado' => 'disponible',
+            'condicion' => 'bueno',
+        ]);
+        $bloque = BloqueHorario::create([
+            'nombre' => 'Bloque de orden',
+            'hora_inicio' => '10:00',
+            'hora_fin' => '12:00',
+            'activo' => true,
+        ]);
+        $fechaAntigua = today()->addDays(3)->toDateString();
+        $fechaReciente = today()->addDay()->toDateString();
+        $olderReservation = Reserva::create([
+            'user_id' => $olderOwner->id,
+            'computador_id' => $computer->id,
+            'bloque_horario_id' => $bloque->id,
+            'fecha' => $fechaAntigua,
+            'estado' => 'pendiente',
+            'clave_unica' => 'delivery-order-old',
+        ]);
+        $recentReservation = Reserva::create([
+            'user_id' => $recentOwner->id,
+            'aula_id' => $aula->id,
+            'bloque_horario_id' => $bloque->id,
+            'fecha' => $fechaReciente,
+            'estado' => 'pendiente',
+            'clave_unica' => 'delivery-order-new',
+        ]);
+        $olderReservation->forceFill(['created_at' => now()->subDay()])->saveQuietly();
+        $recentReservation->forceFill(['created_at' => now()])->saveQuietly();
+
+        $this->actingAs($staff)
+            ->withSession(['two_factor_passed' => true])
+            ->get(route('entregas.index'))
+            ->assertOk()
+            ->assertSeeInOrder(['LAB-ORDEN-RECIENTE', 'ORDEN-ANTIGUO-01']);
     }
 
     private function createUserWithPermissions(array $permissionNames): User

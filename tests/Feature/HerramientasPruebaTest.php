@@ -354,11 +354,11 @@ class HerramientasPruebaTest extends TestCase
             ->withSession($this->sessionConCsrf(['two_factor_passed' => true]))
             ->get(route('herramientas.prueba'))
             ->assertOk()
-            ->assertSee('Aprobar para entrega')
+            ->assertSee('Probar entrega')
             ->assertSee('Probar cancelación')
             ->assertSee('Probar no presentación')
             ->assertSee('Probar devolución')
-            ->assertSee(route('reservas.confirmar', $reservaPendiente), false)
+            ->assertSee(route('entregas.entregar', $reservaPendiente), false)
             ->assertSee(route('entregas.devolver', $reservaEntregada), false);
     }
 

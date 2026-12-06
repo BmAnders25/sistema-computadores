@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Notifications\RecordatorioInicioReserva;
 use App\Notifications\ReservaConfirmada;
 use App\Notifications\ReservaNoPresentada;
+use App\Services\EntregaService;
 use App\Services\ReservaService;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -24,8 +26,10 @@ class ReservaController extends Controller
 {
     protected ReservaService $reservaService;
 
-    public function __construct(ReservaService $reservaService)
-    {
+    public function __construct(
+        ReservaService $reservaService,
+        protected EntregaService $entregaService,
+    ) {
         $this->reservaService = $reservaService;
 
         $this->middleware('permission:ver-reservas', ['only' => ['index', 'show']]);
@@ -47,13 +51,12 @@ class ReservaController extends Controller
 
         $totalReservas = (clone $baseQuery)->count();
         $pendientesCount = (clone $baseQuery)->where('estado', 'pendiente')->count();
-        $confirmadasCount = (clone $baseQuery)->where('estado', 'confirmada')->count();
         $enUsoCount = (clone $baseQuery)->where('estado', 'entregada')->count();
         $historialCount = (clone $baseQuery)->whereIn('estado', ['devuelta', 'cancelada', 'no_show'])->count();
 
         $query = (clone $baseQuery)->with(['user.roles', 'aula', 'computador.aula', 'bloque']);
         $estado = $request->query('estado');
-        if (in_array($estado, ['pendiente', 'confirmada', 'entregada'], true)) {
+        if (in_array($estado, ['pendiente', 'entregada'], true)) {
             $query->where('estado', $estado);
         } elseif ($estado === 'historial') {
             $query->whereIn('estado', ['devuelta', 'cancelada', 'no_show']);
@@ -86,7 +89,8 @@ class ReservaController extends Controller
         }
 
         $reservas = $query->with(['user.roles', 'aula', 'computador.aula', 'bloque'])
-            ->latest()
+            ->latest('created_at')
+            ->latest('id')
             ->paginate($this->catalogPerPage($request))
             ->withQueryString();
 
@@ -94,7 +98,6 @@ class ReservaController extends Controller
             'reservas',
             'totalReservas',
             'pendientesCount',
-            'confirmadasCount',
             'enUsoCount',
             'historialCount'
         ));
@@ -275,49 +278,34 @@ class ReservaController extends Controller
     public function update(Request $request, Reserva $reserva)
     {
         $request->validate([
-            'estado' => 'required|in:pendiente,confirmada,entregada,devuelta,cancelada,no_show',
+            'estado' => ['required', Rule::in(Reserva::ESTADOS)],
         ]);
 
         $estadoAnterior = $reserva->estado;
         $estadoNuevo = $request->input('estado');
         $estadosCerrados = ['devuelta', 'cancelada', 'no_show'];
 
-        if ($estadoAnterior !== $estadoNuevo
-            && in_array($estadoAnterior, $estadosCerrados, true)
-            && in_array($estadoNuevo, Reserva::ACTIVAS, true)) {
+        if ($estadoAnterior === $estadoNuevo) {
+            return redirect()->route('reservas.index')
+                ->with('success', '¡Reserva actualizada correctamente!');
+        }
+
+        if (in_array($estadoAnterior, $estadosCerrados, true)
+            || ($estadoNuevo === 'entregada' && $estadoAnterior !== 'pendiente')
+            || ($estadoNuevo === 'devuelta' && $estadoAnterior !== 'entregada')
+            || (in_array($estadoNuevo, ['cancelada', 'no_show'], true) && $estadoAnterior !== 'pendiente')
+            || $estadoNuevo === 'pendiente') {
             throw ValidationException::withMessages([
-                'estado' => 'No es posible reactivar una reserva cerrada. Debes crear una nueva reserva.',
+                'estado' => 'La transición de estado solicitada no es válida para el ciclo de vida de la reserva.',
             ]);
         }
 
-        if ($estadoAnterior !== $estadoNuevo && $estadoNuevo === 'entregada' && $estadoAnterior !== 'pendiente') {
-            throw ValidationException::withMessages([
-                'estado' => 'Solo se puede marcar como entregada una reserva que esté pendiente.',
-            ]);
-        }
-
-        if ($estadoAnterior !== $estadoNuevo && $estadoNuevo === 'devuelta' && $estadoAnterior !== 'entregada') {
-            throw ValidationException::withMessages([
-                'estado' => 'Solo se puede marcar como devuelta una reserva que esté en uso (entregada).',
-            ]);
-        }
-
-        if ($estadoNuevo === 'entregada' && $estadoAnterior === 'pendiente') {
-            $reserva->update([
-                'estado' => $estadoNuevo,
-                'entregado_at' => now(),
-            ]);
-        } elseif (in_array($estadoNuevo, $estadosCerrados, true)) {
-            if ($estadoNuevo === 'devuelta' && $estadoAnterior === 'entregada') {
-                $reserva->entregado_at = $reserva->entregado_at ?? now();
-                $reserva->devuelto_at = now();
-            }
-
+        if ($estadoNuevo === 'entregada') {
+            $this->entregaService->registrarEntrega($reserva);
+        } elseif ($estadoNuevo === 'devuelta') {
+            $this->entregaService->registrarDevolucion($reserva);
+        } elseif ($estadoNuevo === 'cancelada' || $estadoNuevo === 'no_show') {
             $reserva->liberar($estadoNuevo);
-        } else {
-            $reserva->update([
-                'estado' => $estadoNuevo,
-            ]);
         }
 
         if ($reserva->wasChanged('estado')
@@ -359,8 +347,8 @@ class ReservaController extends Controller
 
     public function confirmarIngreso(Reserva $reserva)
     {
-        $this->reservaService->aprobar(auth()->user(), $reserva);
+        $this->entregaService->registrarEntrega($reserva);
 
-        return back()->with('success', 'Reserva confirmada correctamente.');
+        return back()->with('success', 'Entrega registrada correctamente.');
     }
 }

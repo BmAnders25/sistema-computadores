@@ -15,7 +15,7 @@
             <td align="center" style="padding:24px 12px;">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:14px;border-collapse:separate;overflow:hidden;">
                     <tr>
-                        <td bgcolor="#7B1E24" style="padding:18px 24px;background-color:#7B1E24;background-image:linear-gradient(135deg,#7B1E24 0%,#A6262E 100%);">
+                        <td bgcolor="#8E1921" style="padding:18px 24px;background-color:#8E1921;background-image:linear-gradient(135deg,#8E1921 0%,#9E1B24 100%);">
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                 <tr>
                                     <td width="55" align="left" valign="middle" style="width:55px;padding-right:23px;text-align:left;vertical-align:middle;">

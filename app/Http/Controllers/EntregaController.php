@@ -20,17 +20,16 @@ class EntregaController extends Controller
     public function index(Request $request): View
     {
         $baseQuery = Reserva::query()
-            ->whereNotNull('computador_id')
-            ->whereIn('estado', ['confirmada', 'entregada', 'devuelta']);
+            ->whereIn('estado', ['pendiente', 'entregada', 'devuelta']);
 
         $totalReservas = (clone $baseQuery)->count();
-        $porEntregar = (clone $baseQuery)->where('estado', 'confirmada')->count();
+        $porEntregar = (clone $baseQuery)->where('estado', 'pendiente')->count();
         $enUso = (clone $baseQuery)->where('estado', 'entregada')->count();
         $finalizadas = (clone $baseQuery)->where('estado', 'devuelta')->count();
 
         $query = clone $baseQuery;
         $estado = $request->query('estado');
-        if ($estado === 'confirmada' || $estado === 'entregada') {
+        if ($estado === 'pendiente' || $estado === 'entregada') {
             $query->where('estado', $estado);
         } elseif ($estado === 'finalizadas') {
             $query->where('estado', 'devuelta');
@@ -51,12 +50,16 @@ class EntregaController extends Controller
                             $aulas->where('nombre', 'like', $like)
                                 ->orWhere('bloque', 'like', $like);
                         });
+                })->orWhereHas('aula', function ($aulas) use ($like) {
+                    $aulas->where('nombre', 'like', $like)
+                        ->orWhere('bloque', 'like', $like);
                 });
             });
         }
 
-        $reservas = $query->with(['user', 'computador.aula', 'bloque'])
-            ->latest('fecha')
+        $reservas = $query->with(['user', 'aula', 'computador.aula', 'bloque'])
+            ->latest('created_at')
+            ->latest('id')
             ->paginate($this->catalogPerPage($request))
             ->withQueryString();
 

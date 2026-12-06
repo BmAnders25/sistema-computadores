@@ -28,8 +28,8 @@ class ReservaCicloVidaNotificacionesTest extends TestCase
         $usuario = User::factory()->create(['estado' => 'activo']);
         $mensajes = [
             'entregada' => [
-                'Reserva confirmada y entregada',
-                'Se confirmó el ingreso',
+                'Reserva entregada',
+                'La entrega quedó registrada',
             ],
             'devuelta' => [
                 'Reserva finalizada',

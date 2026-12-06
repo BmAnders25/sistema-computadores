@@ -82,7 +82,7 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
         ->name('reservas.no-presentada');
     Route::patch('/reservas/{reserva}/confirmar', [ReservaController::class, 'confirmarIngreso'])
         ->name('reservas.confirmar')
-        ->middleware(['auth', 'role:Celador|Administracion']);
+        ->middleware(['auth', 'role:Celador|Administracion', 'permission:registrar-entregas']);
     Route::resource('users', UserController::class);
     Route::resource('roles', RolController::class);
     Route::resource('permissions', PermissionController::class);

@@ -51,9 +51,6 @@
                 <button type="button" class="src-reservation-tab {{ $selectedEstado === 'pendiente' ? 'is-active' : '' }}" data-reservation-filter="pending" data-reservation-query-value="pendiente" aria-pressed="{{ $selectedEstado === 'pendiente' ? 'true' : 'false' }}">
                     Reservadas <span class="src-reservation-tab-count-pending">{{ $pendientesCount }}</span>
                 </button>
-                <button type="button" class="src-reservation-tab {{ $selectedEstado === 'confirmada' ? 'is-active' : '' }}" data-reservation-filter="confirmed" data-reservation-query-value="confirmada" aria-pressed="{{ $selectedEstado === 'confirmada' ? 'true' : 'false' }}">
-                    Confirmadas (legado) <span>{{ $confirmadasCount }}</span>
-                </button>
                 <button type="button" class="src-reservation-tab {{ $selectedEstado === 'entregada' ? 'is-active' : '' }}" data-reservation-filter="in-use" data-reservation-query-value="entregada" aria-pressed="{{ $selectedEstado === 'entregada' ? 'true' : 'false' }}">
                     En uso <span>{{ $enUsoCount }}</span>
                 </button>
@@ -126,7 +123,6 @@
 
                     $filtroEstado = match ($reserva->estado) {
                         'pendiente' => 'pending',
-                        'confirmada' => 'confirmed',
                         'entregada' => 'in-use',
                         default => 'history',
                     };
@@ -193,25 +189,8 @@
                                 Ver detalle
                             </a>
 
-                            @if ($reserva->aula_id)
-                                @can('editar-reservas')
-                                    <a class="src-reservation-detail-button" href="{{ route('reservas.edit', $reserva->id) }}">
-                                        <i class="fas fa-edit" aria-hidden="true"></i>
-                                        Cambiar estado
-                                    </a>
-                                @endcan
-                            @endif
-
                             @if ($reserva->estado === 'pendiente')
                                 @can('aprobar-reservas')
-                                    <form action="{{ route('reservas.confirmar', $reserva->id) }}" method="POST" class="js-reservation-confirmation" data-confirm-kind="confirm">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit" class="src-reservation-confirm-button">
-                                            <i class="fas fa-check" aria-hidden="true"></i> Confirmar
-                                        </button>
-                                    </form>
-
                                     <form action="{{ route('reservas.destroy', $reserva->id) }}" method="POST" class="js-reservation-confirmation" data-confirm-kind="reject">
                                         @csrf
                                         @method('DELETE')
@@ -327,11 +306,6 @@
                     event.preventDefault();
                     var kind = form.dataset.confirmKind;
                     var messages = {
-                        confirm: {
-                            title: '¿Confirmar esta reserva?',
-                            text: 'La solicitud será aprobada y quedará pendiente de entrega.',
-                            confirmButtonText: 'Sí, confirmar'
-                        },
                         reject: {
                             title: '¿Rechazar esta reserva?',
                             text: 'La solicitud será cancelada y el horario quedará liberado.',

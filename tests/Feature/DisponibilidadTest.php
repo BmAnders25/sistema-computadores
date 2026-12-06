@@ -7,7 +7,9 @@ use App\Models\BloqueHorario;
 use App\Models\Computador;
 use App\Models\Reserva;
 use App\Models\User;
+use App\Services\ReservaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
@@ -101,6 +103,58 @@ class DisponibilidadTest extends TestCase
             ->assertDontSee('<select', false)
             ->assertSee('10:00')
             ->assertSee('12:00');
+    }
+
+    public function test_classroom_and_computer_reservations_block_each_other_in_the_same_schedule(): void
+    {
+        $aulaRequester = $this->createUserWithPermissions();
+        $computerRequester = User::factory()->create(['estado' => 'activo']);
+        $reverseComputerRequester = User::factory()->create(['estado' => 'activo']);
+        $reverseAulaRequester = User::factory()->create(['estado' => 'activo']);
+        $block = $this->createBlock('10:00', '12:00');
+        $date = today()->addDay()->toDateString();
+        $classroomReservation = $this->createClassroom('LAB-RESERVA-AULA');
+        $classroomComputer = $this->createComputer($classroomReservation, 'ROOM-BOOKED-01');
+        $computerReservation = $this->createClassroom('LAB-RESERVA-PC');
+        $reservedComputer = $this->createComputer($computerReservation, 'PC-BOOKED-01');
+        $service = app(ReservaService::class);
+
+        $service->reservarAula($aulaRequester, $classroomReservation->id, $date, $block->id);
+
+        $this->assertDatabaseHas('reservas', [
+            'aula_id' => $classroomReservation->id,
+            'bloque_horario_id' => $block->id,
+            'estado' => 'pendiente',
+        ]);
+        $this->assertTrue(Reserva::activas()
+            ->where('aula_id', $classroomReservation->id)
+            ->whereDate('fecha', $date)
+            ->where('bloque_horario_id', $block->id)
+            ->exists());
+
+        try {
+            $service->reservarEquipo($computerRequester, $classroomComputer->id, $date, $block->id);
+            $this->fail('Una reserva de aula debe bloquear sus computadores.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                'El aula completa está reservada en ese horario.',
+                $exception->errors()['reserva'][0]
+            );
+        }
+
+        $service->reservarEquipo($reverseComputerRequester, $reservedComputer->id, $date, $block->id);
+
+        try {
+            $service->reservarAula($reverseAulaRequester, $computerReservation->id, $date, $block->id);
+            $this->fail('Una reserva de computador debe bloquear el aula completa.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                'El aula o alguno de sus equipos ya tiene reservas en ese horario.',
+                $exception->errors()['reserva'][0]
+            );
+        }
+
+        $this->assertDatabaseCount('reservas', 2);
     }
 
     public function test_it_requires_the_selected_range_to_match_an_active_reservation_block(): void

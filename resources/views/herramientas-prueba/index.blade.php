@@ -108,19 +108,10 @@
                                     @if ($reservaActual)
                                         <div class="src-test-tools-row-actions src-test-tools-lifecycle-actions">
                                             @if ($reservaActual->estado === 'pendiente')
-                                                @if ($reservaActual->aula_id && auth()->user()->can('editar-reservas'))
-                                                    <form action="{{ route('reservas.update', $reservaActual) }}" method="POST" class="js-test-transition-confirm" data-confirm-title="¿Marcar el aula en uso?" data-confirm-text="Se cambiará la reserva de prueba a entregada y se notificará a su propietario." data-confirm-button="Sí, marcar en uso">
+                                                @can('registrar-entregas')
+                                                    <form action="{{ route('entregas.entregar', $reservaActual) }}" method="POST" class="js-test-transition-confirm" data-confirm-title="¿Registrar la entrega?" data-confirm-text="El propietario recibirá la notificación de entrega." data-confirm-button="Sí, entregar">
                                                         @csrf
-                                                        @method('PUT')
-                                                        <input type="hidden" name="estado" value="entregada">
-                                                        <button class="src-test-tools-small-action is-secondary" type="submit">Probar entregada</button>
-                                                    </form>
-                                                @endif
-                                                @can('aprobar-reservas')
-                                                    <form action="{{ route('reservas.confirmar', $reservaActual) }}" method="POST" class="js-test-transition-confirm" data-confirm-title="¿Aprobar esta reserva de prueba?" data-confirm-text="La reserva quedará preparada para registrar la entrega." data-confirm-button="Sí, aprobar">
-                                                        @csrf
-                                                        @method('PATCH')
-                                                        <button class="src-test-tools-small-action is-secondary" type="submit">Aprobar para entrega</button>
+                                                        <button class="src-test-tools-small-action is-secondary" type="submit">Probar entrega</button>
                                                     </form>
                                                 @endcan
                                                 @can('cancelar-reservas')
@@ -136,27 +127,13 @@
                                                         <button class="src-test-tools-small-action is-secondary" type="submit">Probar no presentación</button>
                                                     </form>
                                                 @endif
-                                            @elseif ($reservaActual->estado === 'confirmada' && $reservaActual->computador_id)
-                                                @can('registrar-entregas')
-                                                    <form action="{{ route('entregas.entregar', $reservaActual) }}" method="POST" class="js-test-transition-confirm" data-confirm-title="¿Registrar la entrega?" data-confirm-text="El propietario recibirá la notificación de entrega." data-confirm-button="Sí, entregar">
-                                                        @csrf
-                                                        <button class="src-test-tools-small-action is-secondary" type="submit">Probar entrega</button>
-                                                    </form>
-                                                @endcan
-                                            @elseif ($reservaActual->estado === 'entregada' && $reservaActual->computador_id)
+                                            @elseif ($reservaActual->estado === 'entregada')
                                                 @can('registrar-devoluciones')
                                                     <form action="{{ route('entregas.devolver', $reservaActual) }}" method="POST" class="js-test-transition-confirm" data-confirm-title="¿Registrar la devolución?" data-confirm-text="El propietario recibirá la notificación de devolución." data-confirm-button="Sí, devolver">
                                                         @csrf
                                                         <button class="src-test-tools-small-action is-secondary" type="submit">Probar devolución</button>
                                                     </form>
                                                 @endcan
-                                            @elseif ($reservaActual->estado === 'entregada' && $reservaActual->aula_id && auth()->user()->can('editar-reservas'))
-                                                <form action="{{ route('reservas.update', $reservaActual) }}" method="POST" class="js-test-transition-confirm" data-confirm-title="¿Finalizar esta reserva de aula?" data-confirm-text="El propietario recibirá la notificación de devolución." data-confirm-button="Sí, finalizar">
-                                                    @csrf
-                                                    @method('PUT')
-                                                    <input type="hidden" name="estado" value="devuelta">
-                                                    <button class="src-test-tools-small-action is-secondary" type="submit">Probar devolución</button>
-                                                </form>
                                             @endif
                                         </div>
                                     @endif

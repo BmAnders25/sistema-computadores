@@ -37,7 +37,6 @@
                 <option value="">Todos</option>
                 @foreach ([
                     'pendiente' => 'Pendiente',
-                    'confirmada' => 'Confirmada',
                     'entregada' => 'Entregada',
                     'devuelta' => 'Devuelta',
                     'cancelada' => 'Cancelada',

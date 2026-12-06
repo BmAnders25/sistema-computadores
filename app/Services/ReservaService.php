@@ -38,7 +38,7 @@ class ReservaService
             // ¿Hay una reserva del aula completa en ese bloque?
             $aulaOcupada = Reserva::activas()
                 ->where('aula_id', $aula->id)
-                ->where('fecha', $fecha)
+                ->whereDate('fecha', $fecha)
                 ->where('bloque_horario_id', $bloque->id)
                 ->exists();
             if ($aulaOcupada) {
@@ -72,7 +72,7 @@ class ReservaService
 
             // Ni el aula ni ninguno de sus equipos pueden estar reservados en ese bloque
             $ocupada = Reserva::activas()
-                ->where('fecha', $fecha)
+                ->whereDate('fecha', $fecha)
                 ->where('bloque_horario_id', $bloque->id)
                 ->where(function ($q) use ($aula) {
                     $q->where('aula_id', $aula->id)
@@ -116,21 +116,6 @@ class ReservaService
         $reserva->liberar('cancelada');
     }
 
-    public function aprobar(User $user, Reserva $reserva): void
-    {
-        abort_unless($user->hasAnyRole(['Administracion', 'Celador']), 403);
-
-        DB::transaction(function () use ($reserva) {
-            $reserva = Reserva::query()->lockForUpdate()->findOrFail($reserva->id);
-
-            if ($reserva->estado !== 'pendiente') {
-                $this->fallar('Solo se pueden confirmar reservas pendientes.');
-            }
-
-            $reserva->update(['estado' => 'confirmada']);
-        });
-    }
-
     // ----- Validaciones internas -----
 
     private function validarVentana(string $fecha, BloqueHorario $bloque): void
@@ -152,7 +137,7 @@ class ReservaService
         // Valor por defecto de 1 reserva diaria si la configuración no existe
         $maxReservas = config('reservas.max_reservas_dia_estudiante', 1);
 
-        $cantidad = Reserva::activas()->where('user_id', $user->id)->where('fecha', $fecha)->count();
+        $cantidad = Reserva::activas()->where('user_id', $user->id)->whereDate('fecha', $fecha)->count();
 
         if ($cantidad >= $maxReservas) {
             $this->fallar('Alcanzaste el máximo de reservas permitidas para ese día.');
@@ -163,7 +148,7 @@ class ReservaService
     {
         $cruce = Reserva::activas()
             ->where('user_id', $user->id)
-            ->where('fecha', $fecha)
+            ->whereDate('fecha', $fecha)
             ->where('bloque_horario_id', $bloqueId)
             ->exists();
 

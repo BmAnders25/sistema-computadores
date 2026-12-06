@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Reserva;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Validator;
@@ -27,7 +28,7 @@ class ReporteOcupacionRequest extends FormRequest
             'desde' => ['required', 'date'],
             'hasta' => ['required', 'date', 'after_or_equal:desde'],
             'aula_id' => ['nullable', 'integer', 'exists:aulas,id'],
-            'estado' => ['nullable', 'in:pendiente,confirmada,entregada,devuelta,cancelada,no_show'],
+            'estado' => ['nullable', 'in:'.implode(',', Reserva::ESTADOS)],
         ];
     }
 

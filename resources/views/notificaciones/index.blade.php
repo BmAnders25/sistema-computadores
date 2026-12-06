@@ -10,36 +10,55 @@
             justify-content: space-between;
             gap: 24px;
             margin: 0 0 18px;
-            padding: 12px 4px;
-            color: #242a31;
-            background: transparent;
-            border: 0;
-            box-shadow: none;
+            padding: 20px 24px;
+            color: #fff;
+            background: linear-gradient(120deg, #8e1921 0%, #9e1b24 100%);
+            border: 1px solid #8e1921;
+            border-radius: 14px;
+            box-shadow: 0 10px 24px rgba(142, 25, 33, 0.16);
         }
 
         .src-notifications-hero-main {
             display: flex;
             align-items: center;
-            gap: 16px;
+            gap: 12px;
             min-width: 0;
+        }
+
+        .src-notifications-brand-logo {
+            display: grid;
+            flex: 0 0 52px;
+            width: 52px;
+            height: 58px;
+            place-items: center;
+            padding: 4px;
+            background: rgba(255, 255, 255, 0.96);
+            border-radius: 9px;
+        }
+
+        .src-notifications-brand-logo img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
         }
 
         .src-notifications-hero-icon {
             display: grid;
-            flex: 0 0 64px;
-            width: 64px;
-            height: 64px;
+            flex: 0 0 46px;
+            width: 46px;
+            height: 46px;
             place-items: center;
-            color: #7a1c24;
-            background: #f7e9ea;
-            border: 1px solid #f0dcde;
+            color: #fff;
+            background: rgba(255, 255, 255, 0.13);
+            border: 1px solid rgba(255, 255, 255, 0.3);
             border-radius: 50%;
-            font-size: 1.45rem;
+            font-size: 1.15rem;
         }
 
         .src-notifications-hero .src-availability-eyebrow {
             margin-bottom: 4px;
-            color: #8d6266;
+            color: rgba(255, 255, 255, 0.78);
             font-size: 0.7rem;
             font-weight: 700;
             letter-spacing: 0.12em;
@@ -47,7 +66,7 @@
 
         .src-notifications-hero h1 {
             margin: 0;
-            color: #20262d;
+            color: #fff;
             font-size: clamp(1.55rem, 2.5vw, 2rem);
             font-weight: 750;
             line-height: 1.15;
@@ -55,7 +74,7 @@
 
         .src-notifications-hero p {
             margin: 6px 0 0;
-            color: #68717d;
+            color: rgba(255, 255, 255, 0.88);
             font-size: 0.94rem;
         }
 
@@ -65,8 +84,8 @@
             align-items: center;
             gap: 3px;
             padding: 4px;
-            background: #eceef1;
-            border: 1px solid #e3e5e8;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.26);
             border-radius: 999px;
         }
 
@@ -76,7 +95,7 @@
             align-items: center;
             justify-content: center;
             padding: 0 14px;
-            color: #59616b;
+            color: #fff;
             border-radius: 999px;
             font-size: 0.83rem;
             font-weight: 600;
@@ -84,7 +103,7 @@
         }
 
         .src-notification-filters .is-active {
-            color: #7a1c24;
+            color: #8e1921;
             background: #fff;
             box-shadow: 0 1px 5px rgba(34, 39, 45, 0.12);
         }
@@ -122,8 +141,8 @@
             gap: 8px;
             padding: 9px 15px;
             color: #fff;
-            background: #7a1c24;
-            border: 1px solid #7a1c24;
+            background: #9e1b24;
+            border: 1px solid #9e1b24;
             border-radius: 8px;
             font-size: 0.88rem;
             font-weight: 650;
@@ -132,14 +151,14 @@
 
         .src-notifications-view .src-notification-read-all-button:hover {
             color: #fff;
-            background: #64171e;
-            border-color: #64171e;
-            box-shadow: 0 4px 10px rgba(122, 28, 36, 0.18);
+            background: #8e1921;
+            border-color: #8e1921;
+            box-shadow: 0 4px 10px rgba(142, 25, 33, 0.22);
         }
 
         .src-notifications-view .src-notification-read-all-button:focus-visible,
         .src-notifications-view .src-notification-open-button:focus-visible {
-            outline: 3px solid rgba(122, 28, 36, 0.22);
+            outline: 3px solid rgba(158, 27, 36, 0.24);
             outline-offset: 2px;
         }
 
@@ -168,14 +187,14 @@
 
         .src-notifications-view .src-notification-row.is-unread {
             background: #fffafa;
-            border-left-color: #7a1c24;
+            border-left-color: #9e1b24;
         }
 
         .src-notifications-view .src-notification-icon {
             flex: 0 0 44px;
             width: 44px;
             height: 44px;
-            color: #7a1c24;
+            color: #8e1921;
             background: #f7e9ea;
             border: 1px solid #f0dcde;
             border-radius: 50%;
@@ -206,7 +225,7 @@
 
         .src-notifications-view .src-notification-new-badge {
             padding: 4px 9px;
-            color: #7a1c24;
+            color: #8e1921;
             background: #f7e9ea;
             font-size: 0.7rem;
             letter-spacing: 0.01em;
@@ -245,7 +264,7 @@
         }
 
         .src-notifications-view .src-notification-open-button:hover {
-            color: #7a1c24;
+            color: #8e1921;
             background: #fffafa;
             border-color: #d7b5b8;
         }
@@ -276,12 +295,19 @@
             border-radius: 8px;
         }
 
+        .src-notifications-footer {
+            padding: 18px 12px 4px;
+            color: #737b85;
+            font-size: 0.78rem;
+            text-align: center;
+        }
+
         @media (max-width: 767.98px) {
             .src-notifications-hero {
                 align-items: flex-start;
                 flex-direction: column;
                 gap: 16px;
-                padding: 8px 0 18px;
+                padding: 18px;
             }
 
             .src-notification-filters {
@@ -351,6 +377,9 @@
 @section('content_header')
     <section class="src-page-hero src-notifications-hero">
         <div class="src-notifications-hero-main">
+            <span class="src-notifications-brand-logo">
+                <img src="{{ asset('vendor/adminlte/dist/img/logo.png') }}" alt="Escudo de la Universidad de Pamplona">
+            </span>
             <span class="src-notifications-hero-icon" aria-hidden="true">
                 <i class="fas fa-bell src-page-hero-icon"></i>
             </span>
@@ -433,5 +462,8 @@
 
             <x-src-pagination :items="$notificaciones" />
         </section>
+        <footer class="src-notifications-footer">
+            © {{ date('Y') }} Sistema de Reserva de Computadores (S.R.C.) · Universidad de Pamplona
+        </footer>
     </div>
 @stop

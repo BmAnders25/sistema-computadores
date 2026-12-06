@@ -17,7 +17,7 @@
     {{-- Dropdown Menu --}}
     @if($enableDropdownMode)
 
-        <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right">
+        <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right" style="overflow:hidden;padding:0;border:1px solid #eadbdd;border-radius:12px;box-shadow:0 12px 30px rgba(31,41,55,.14);">
 
             {{-- Custom dropdown content provided by external source --}}
             <div class="adminlte-dropdown-content"></div>
@@ -26,7 +26,7 @@
             <div class="dropdown-divider"></div>
 
             {{-- Dropdown footer with link --}}
-            <a href="{{ $attributes->get('href') }}" class="dropdown-item dropdown-footer">
+            <a href="{{ $attributes->get('href') }}" class="dropdown-item dropdown-footer" style="padding:11px 14px;color:#8e1921;background:#fff8f8;border-top:1px solid #f0dcde;font-size:13px;font-weight:700;">
                 @isset($dropdownFooterLabel)
                     {{ $dropdownFooterLabel }}
                 @else

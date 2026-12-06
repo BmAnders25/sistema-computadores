@@ -30,14 +30,14 @@ class ReservaSeeder extends Seeder
             return $bloque->hora_inicio > now()->format('H:i:s');
         }) ?? $bloques->first();
 
-        $reservasConfirmadas = [
+        $reservasPendientes = [
             [$estudiante, 'DEMO-01', $bloqueDeHoy, $hoy],
             [$docente, 'DEMO-02', $bloques->first(), $manana],
             [$administrador, 'DEMO-03', $bloques->get(1), $manana],
         ];
 
-        foreach ($reservasConfirmadas as [$usuario, $serial, $bloque, $fecha]) {
-            $this->guardarReserva($usuario, $serial, $bloque, $fecha, 'confirmada');
+        foreach ($reservasPendientes as [$usuario, $serial, $bloque, $fecha]) {
+            $this->guardarReserva($usuario, $serial, $bloque, $fecha, 'pendiente');
         }
 
         $this->guardarReserva($estudiante, 'DEMO-10', $bloques->get(2), $manana, 'pendiente');

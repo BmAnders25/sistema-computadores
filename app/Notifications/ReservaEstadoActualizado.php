@@ -33,8 +33,8 @@ class ReservaEstadoActualizado extends Notification
 
         [$titulo, $mensaje] = match ($this->reserva->estado) {
             'entregada' => [
-                'Reserva confirmada y entregada',
-                'Se confirmó el ingreso. Tu reserva de '.$recurso.' está en uso para el '.$fecha.', '.$horario.'.',
+                'Reserva entregada',
+                'La entrega quedó registrada. Tu reserva de '.$recurso.' está en uso para el '.$fecha.', '.$horario.'.',
             ],
             'devuelta' => [
                 'Reserva finalizada',

@@ -16,7 +16,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Markdown;
 use Illuminate\Notifications\Channels\MailChannel;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Permission\Models\Permission;
@@ -27,7 +26,7 @@ class ReservationFormsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_reservation_status_accessors_use_display_labels_and_neutral_legacy_color(): void
+    public function test_reservation_status_accessors_use_the_supported_lifecycle_states(): void
     {
         $esperados = [
             'pendiente' => ['Reservada', 'pending'],
@@ -35,8 +34,9 @@ class ReservationFormsTest extends TestCase
             'devuelta' => ['Devuelta', 'returned'],
             'cancelada' => ['Cancelada', 'cancelled'],
             'no_show' => ['No se presentó', 'cancelled'],
-            'confirmada' => ['Confirmada (legado)', 'muted'],
         ];
+
+        $this->assertSame(['pendiente', 'entregada', 'devuelta', 'cancelada', 'no_show'], Reserva::ESTADOS);
 
         foreach ($esperados as $estado => [$etiqueta, $color]) {
             $reserva = new Reserva(['estado' => $estado]);
@@ -63,9 +63,15 @@ class ReservationFormsTest extends TestCase
             ->assertSee($classroom->nombre);
     }
 
-    public function test_manual_status_action_is_offered_only_for_classroom_reservations(): void
+    public function test_delivery_module_handles_classroom_and_computer_reservation_actions(): void
     {
-        $user = $this->createUserWithPermissions(['editar-reservas', 'ver-reservas']);
+        $user = $this->createUserWithPermissions([
+            'editar-reservas',
+            'ver-reservas',
+            'ver-entregas',
+            'registrar-entregas',
+            'registrar-devoluciones',
+        ]);
         $aula = Aula::create([
             'bloque' => 'Bloque A',
             'nombre' => 'LAB-CAMBIO-ESTADO',
@@ -109,12 +115,20 @@ class ReservationFormsTest extends TestCase
             ->withSession(['two_factor_passed' => true])
             ->get(route('reservas.index'))
             ->assertOk()
-            ->assertSee(route('reservas.edit', $classroomReservation), false)
+            ->assertDontSee(route('reservas.edit', $classroomReservation), false)
             ->assertDontSee(route('reservas.edit', $computerReservation), false);
+
+        $this->get(route('entregas.index'))
+            ->assertOk()
+            ->assertSee('LAB-CAMBIO-ESTADO')
+            ->assertSee('CAMBIO-ESTADO-01')
+            ->assertSee(route('entregas.devolver', $classroomReservation), false)
+            ->assertSee(route('entregas.devolver', $computerReservation), false);
     }
 
     public function test_reservation_update_accepts_database_status_values(): void
     {
+        Notification::fake();
         $user = $this->createUserWithPermissions(['editar-reservas', 'ver-reservas']);
         $block = BloqueHorario::create([
             'nombre' => 'Bloque de prueba',
@@ -122,12 +136,19 @@ class ReservationFormsTest extends TestCase
             'hora_fin' => '12:00',
             'activo' => true,
         ]);
+        $aula = Aula::create([
+            'bloque' => 'Bloque A',
+            'nombre' => 'LAB-ESTADO-RESERVA',
+            'capacidad' => 24,
+            'estado' => 'activo',
+        ]);
         $reservation = Reserva::create([
             'user_id' => $user->id,
+            'aula_id' => $aula->id,
             'bloque_horario_id' => $block->id,
             'fecha' => today()->addDay()->toDateString(),
             'estado' => 'pendiente',
-            'clave_unica' => 'test-reservation-'.$user->id,
+            'clave_unica' => Reserva::claveAula($aula->id, today()->addDay()->toDateString(), $block->id),
         ]);
 
         $response = $this->actingAs($user)
@@ -140,9 +161,12 @@ class ReservationFormsTest extends TestCase
             'estado' => 'entregada',
         ]);
         $this->assertNotNull($reservation->fresh()->entregado_at);
+
+        $this->put(route('reservas.update', $reservation), ['estado' => 'confirmada'])
+            ->assertSessionHasErrors('estado');
     }
 
-    public function test_new_reservations_start_pending_and_mysql_approvers_can_confirm_them(): void
+    public function test_reservations_start_pending_and_legacy_confirmation_delivers_directly(): void
     {
         Notification::fake();
         $student = $this->createUserWithPermissions(['crear-reservas']);
@@ -213,26 +237,28 @@ class ReservationFormsTest extends TestCase
             ->patch(route('reservas.confirmar', $reservation))
             ->assertForbidden();
 
-        $celador = $this->createUserWithRoleAndPermissions('Celador', ['aprobar-reservas']);
+        $celador = $this->createUserWithRoleAndPermissions('Celador', ['aprobar-reservas', 'registrar-entregas']);
 
-        if (DB::getDriverName() === 'mysql') {
-            $this->actingAs($celador)
-                ->withSession(['two_factor_passed' => true])
-                ->from(route('reservas.index'))
-                ->patch(route('reservas.confirmar', $reservation))
-                ->assertRedirect(route('reservas.index'))
-                ->assertSessionHas('success');
+        $this->actingAs($celador)
+            ->withSession(['two_factor_passed' => true])
+            ->from(route('reservas.index'))
+            ->patch(route('reservas.confirmar', $reservation))
+            ->assertRedirect(route('reservas.index'))
+            ->assertSessionHas('success');
 
-            $this->assertDatabaseHas('reservas', [
-                'id' => $reservation->id,
-                'estado' => 'confirmada',
-            ]);
-        } else {
-            $this->assertDatabaseHas('reservas', [
-                'id' => $reservation->id,
-                'estado' => 'pendiente',
-            ]);
-        }
+        $this->assertDatabaseHas('reservas', [
+            'id' => $reservation->id,
+            'estado' => 'entregada',
+        ]);
+        $this->assertDatabaseHas('computadores', [
+            'id' => $computador->id,
+            'estado' => 'prestado',
+        ]);
+        Notification::assertSentTo(
+            $student,
+            ReservaEstadoActualizado::class,
+            fn (ReservaEstadoActualizado $notification): bool => $notification->toArray($student)['tipo'] === 'entregada'
+        );
     }
 
     public function test_new_reservation_sends_immediate_reservation_confirmation(): void
@@ -696,7 +722,7 @@ class ReservationFormsTest extends TestCase
                     ->withSession(['two_factor_passed' => true])
                     ->put(route('reservas.update', $reservation), ['estado' => $nuevoEstado])
                     ->assertSessionHasErrors([
-                        'estado' => 'No es posible reactivar una reserva cerrada. Debes crear una nueva reserva.',
+                        'estado' => 'La transición de estado solicitada no es válida para el ciclo de vida de la reserva.',
                     ]);
 
                 $this->assertSame($estado, $reservation->fresh()->estado);
@@ -726,7 +752,7 @@ class ReservationFormsTest extends TestCase
             ->withSession(['two_factor_passed' => true])
             ->put(route('reservas.update', $reservation), ['estado' => 'devuelta'])
             ->assertSessionHasErrors([
-                'estado' => 'Solo se puede marcar como devuelta una reserva que esté en uso (entregada).',
+                'estado' => 'La transición de estado solicitada no es válida para el ciclo de vida de la reserva.',
             ]);
 
         $this->assertSame('pendiente', $reservation->fresh()->estado);
@@ -812,6 +838,64 @@ class ReservationFormsTest extends TestCase
         } finally {
             Carbon::setTestNow();
         }
+    }
+
+    public function test_reservation_index_orders_the_newest_creation_first_for_computers_and_classrooms(): void
+    {
+        $user = $this->createUserWithPermissions(['ver-reservas']);
+        $block = BloqueHorario::create([
+            'nombre' => 'Bloque para ordenar recientes',
+            'hora_inicio' => '10:00',
+            'hora_fin' => '12:00',
+            'activo' => true,
+        ]);
+        $oldRoom = Aula::create([
+            'bloque' => 'Bloque A',
+            'nombre' => 'LAB-ANTIGUA',
+            'capacidad' => 24,
+            'estado' => 'activo',
+        ]);
+        $recentRoom = Aula::create([
+            'bloque' => 'Bloque B',
+            'nombre' => 'LAB-RECIENTE',
+            'capacidad' => 24,
+            'estado' => 'activo',
+        ]);
+        $computer = Computador::create([
+            'serial' => 'OLDER-PC-RESERVATION',
+            'aula_id' => $oldRoom->id,
+            'tipo_equipo' => 'escritorio',
+            'marca' => 'Dell',
+            'modelo' => 'OptiPlex',
+            'estado' => 'disponible',
+            'condicion' => 'bueno',
+        ]);
+        $fechaAntigua = today()->addDays(3)->toDateString();
+        $fechaReciente = today()->addDay()->toDateString();
+        $olderReservation = Reserva::create([
+            'user_id' => $user->id,
+            'computador_id' => $computer->id,
+            'bloque_horario_id' => $block->id,
+            'fecha' => $fechaAntigua,
+            'estado' => 'pendiente',
+            'clave_unica' => Reserva::claveEquipo($computer->id, $fechaAntigua, $block->id),
+        ]);
+        $recentReservation = Reserva::create([
+            'user_id' => $user->id,
+            'aula_id' => $recentRoom->id,
+            'bloque_horario_id' => $block->id,
+            'fecha' => $fechaReciente,
+            'estado' => 'pendiente',
+            'clave_unica' => Reserva::claveAula($recentRoom->id, $fechaReciente, $block->id),
+        ]);
+        $olderReservation->forceFill(['created_at' => now()->subDay()])->saveQuietly();
+        $recentReservation->forceFill(['created_at' => now()])->saveQuietly();
+
+        $this->actingAs($user)
+            ->withSession(['two_factor_passed' => true])
+            ->get(route('reservas.index'))
+            ->assertOk()
+            ->assertSeeInOrder(['LAB-RECIENTE', 'OLDER-PC-RESERVATION']);
     }
 
     public function test_celador_can_reject_a_pending_reservation_via_the_existing_cancel_route(): void

@@ -14,25 +14,30 @@ class EntregaService
         DB::transaction(function () use ($reserva) {
             $reserva = Reserva::query()->lockForUpdate()->findOrFail($reserva->id);
 
-            if ($reserva->estado !== 'confirmada' || ! $reserva->computador_id) {
+            if ($reserva->estado !== 'pendiente') {
                 throw ValidationException::withMessages([
-                    'reserva' => 'Solo se pueden registrar entregas de reservas confirmadas de computador.',
+                    'reserva' => 'Solo se pueden registrar entregas de reservas pendientes.',
                 ]);
             }
 
-            $computador = Computador::query()->lockForUpdate()->findOrFail($reserva->computador_id);
+            $this->validarRecurso($reserva);
 
-            if ($computador->estado !== 'disponible') {
-                throw ValidationException::withMessages([
-                    'reserva' => 'El computador no está disponible para registrar esta entrega.',
-                ]);
+            if ($reserva->computador_id) {
+                $computador = Computador::query()->lockForUpdate()->findOrFail($reserva->computador_id);
+
+                if ($computador->estado !== 'disponible') {
+                    throw ValidationException::withMessages([
+                        'reserva' => 'El computador no está disponible para registrar esta entrega.',
+                    ]);
+                }
+
+                $computador->update(['estado' => 'prestado']);
             }
 
             $reserva->update([
                 'estado' => 'entregada',
                 'entregado_at' => now(),
             ]);
-            $computador->update(['estado' => 'prestado']);
         });
     }
 
@@ -41,23 +46,37 @@ class EntregaService
         DB::transaction(function () use ($reserva) {
             $reserva = Reserva::query()->lockForUpdate()->findOrFail($reserva->id);
 
-            if ($reserva->estado !== 'entregada' || ! $reserva->computador_id) {
+            if ($reserva->estado !== 'entregada') {
                 throw ValidationException::withMessages([
-                    'reserva' => 'Solo se pueden registrar devoluciones de computadores entregados.',
+                    'reserva' => 'Solo se pueden registrar devoluciones de reservas en uso.',
                 ]);
             }
 
-            $computador = Computador::query()->lockForUpdate()->findOrFail($reserva->computador_id);
+            $this->validarRecurso($reserva);
 
             $reserva->update([
                 'estado' => 'devuelta',
+                'entregado_at' => $reserva->entregado_at ?? now(),
                 'devuelto_at' => now(),
                 'clave_unica' => null,
             ]);
 
-            if ($computador->estado === 'prestado') {
-                $computador->update(['estado' => 'disponible']);
+            if ($reserva->computador_id) {
+                $computador = Computador::query()->lockForUpdate()->findOrFail($reserva->computador_id);
+
+                if ($computador->estado === 'prestado') {
+                    $computador->update(['estado' => 'disponible']);
+                }
             }
         });
+    }
+
+    private function validarRecurso(Reserva $reserva): void
+    {
+        if (($reserva->computador_id === null) === ($reserva->aula_id === null)) {
+            throw ValidationException::withMessages([
+                'reserva' => 'La reserva debe corresponder a un computador o a un aula.',
+            ]);
+        }
     }
 }

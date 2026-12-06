@@ -83,7 +83,7 @@ class ReservasDemoSeeder extends Seeder
                 ->orWhereNull('clave_unica');
         })->delete();
 
-        $estados = ['pendiente', 'confirmada', 'entregada', 'devuelta', 'cancelada', 'no_show'];
+        $estados = Reserva::ESTADOS;
         $ahora = now();
 
         DB::transaction(function () use ($aulasCreadas, $bloques, $computadores, $usuario, $estados, $ahora) {
@@ -102,7 +102,7 @@ class ReservasDemoSeeder extends Seeder
                     $computadorId = $computadores[($indice - 1) % $computadores->count()]->id;
                 }
 
-                $permiteClave = in_array($estado, ['pendiente', 'confirmada', 'entregada'], true);
+                $permiteClave = in_array($estado, Reserva::ACTIVAS, true);
                 $clave = $permiteClave
                     ? 'demo:'.$indice.':'.$fecha.':'.$bloque->id
                     : null;

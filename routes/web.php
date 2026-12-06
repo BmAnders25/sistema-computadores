@@ -16,6 +16,7 @@ use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ReporteOcupacionController;
 use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\RolController;
+use App\Http\Controllers\SancionUsuarioController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureLocalEnvironment;
 use Illuminate\Support\Facades\Auth;
@@ -28,14 +29,14 @@ Route::get('/tickets/reservas/{reserva}/validar', [ReservaController::class, 'va
     ->name('tickets.reservas.validar');
 
 // Segundo factor: requiere sesión, pero NO el middleware two-factor (evita bucle)
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'account-not-suspended'])->group(function () {
     Route::get('/two-factor', [TwoFactorController::class, 'show'])->name('two-factor.show');
     Route::post('/two-factor', [TwoFactorController::class, 'verify'])->middleware('throttle:5,1')->name('two-factor.verify');
     Route::post('/two-factor/resend', [TwoFactorController::class, 'resend'])->middleware('throttle:3,1')->name('two-factor.resend');
     Route::get('/logout', [LogoutController::class, 'logout'])->name('auth.logout');
 });
 
-Route::middleware(['auth', 'two-factor'])->group(function () {
+Route::middleware(['auth', 'account-not-suspended', 'two-factor'])->group(function () {
 
     Route::get('/', [DisponibilidadController::class, 'index'])->name('home')
         ->middleware('permission:ver-disponibilidad');
@@ -95,6 +96,10 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
         ->name('reservas.confirmar')
         ->middleware(['auth', 'role:Celador|Administracion', 'permission:registrar-entregas']);
     Route::resource('users', UserController::class);
+    Route::post('/usuarios/{user}/sanciones', [SancionUsuarioController::class, 'store'])
+        ->name('users.sanciones.store');
+    Route::patch('/sanciones/{sancion}/levantar', [SancionUsuarioController::class, 'levantar'])
+        ->name('sanciones.levantar');
     Route::resource('roles', RolController::class);
     Route::resource('permissions', PermissionController::class);
 

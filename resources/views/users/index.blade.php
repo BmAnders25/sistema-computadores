@@ -47,8 +47,11 @@
         <section class="src-catalog-grid" data-catalog-grid data-catalog-headers="{{ json_encode($catalogHeaders) }}" aria-label="Usuarios registrados">
             @forelse ($users as $user)
                 @php
-                    $isActive = $user->esActivo();
-                    $estadoLabel = $isActive ? 'Activo' : ($user->estado === 'suspendido' ? 'Suspendido' : 'Inactivo');
+                    $sancionVigente = $user->sanciones->first();
+                    $isActive = $user->esActivo() && ! $sancionVigente;
+                    $estadoLabel = $sancionVigente
+                        ? ($sancionVigente->tipo === 'temporal' ? 'Suspendido temporalmente' : 'Suspendido definitivamente')
+                        : ($isActive ? 'Activo' : ($user->estado === 'suspendido' ? 'Suspendido' : 'Inactivo'));
                     $filterStatus = $isActive ? 'active' : 'inactive';
                     $rolesUsuario = $user->getRoleNames()->implode(', ');
                     $nombrePartes = preg_split('/\s+/', trim($user->name), -1, PREG_SPLIT_NO_EMPTY);

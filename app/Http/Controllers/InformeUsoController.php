@@ -83,6 +83,8 @@ class InformeUsoController extends Controller
     {
         $informeUso->load([
             'reserva.user.roles',
+            'reserva.user.sanciones.aplicadaPor.roles',
+            'reserva.user.sanciones.levantadaPor.roles',
             'reserva.aula',
             'reserva.computador.aula',
             'reserva.bloque',
@@ -90,6 +92,8 @@ class InformeUsoController extends Controller
             'recibidoPor.roles',
         ]);
 
-        return view('informes-uso.show', compact('informeUso'));
+        $sancionActiva = $informeUso->reserva->user?->sancionActiva();
+
+        return view('informes-uso.show', compact('informeUso', 'sancionActiva'));
     }
 }

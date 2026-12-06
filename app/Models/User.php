@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Notifications\RestablecerContrasena;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -53,8 +54,18 @@ class User extends Authenticatable
         $this->notify(new RestablecerContrasena($token));
     }
 
-    public function reservas()
+    public function reservas(): HasMany
     {
         return $this->hasMany(Reserva::class);
+    }
+
+    public function sanciones(): HasMany
+    {
+        return $this->hasMany(SancionUsuario::class);
+    }
+
+    public function sancionActiva(): ?SancionUsuario
+    {
+        return $this->sanciones()->vigente()->latest('aplicada_at')->first();
     }
 }

@@ -218,6 +218,48 @@
             padding: 0.75rem 1.4rem;
             text-align: center;
         }
+        .src-sanction-admin-panel {
+            background: #fff;
+            border: 1px solid #e8e1e1;
+            border-radius: 0.8rem;
+            box-shadow: 0 8px 24px rgba(49, 18, 20, 0.07);
+            margin-top: 1rem;
+            padding: 1rem 1.4rem;
+        }
+        .src-sanction-admin-panel h2 {
+            color: #7b1e24;
+            font-size: 1rem;
+            font-weight: 800;
+            margin: 0 0 0.85rem;
+        }
+        .src-sanction-context {
+            display: grid;
+            gap: 0.6rem;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            margin-bottom: 1rem;
+        }
+        .src-sanction-context div {
+            background: #fbf8f8;
+            border: 1px solid #eee6e6;
+            border-radius: 0.55rem;
+            min-width: 0;
+            padding: 0.65rem;
+        }
+        .src-sanction-context span,
+        .src-sanction-context strong {
+            display: block;
+            overflow-wrap: anywhere;
+        }
+        .src-sanction-context span {
+            color: #687486;
+            font-size: 0.68rem;
+            font-weight: 750;
+            text-transform: uppercase;
+        }
+        .src-sanction-context strong {
+            font-size: 0.8rem;
+            margin-top: 0.2rem;
+        }
         @media (max-width: 900px) {
             .src-usage-report-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -255,6 +297,9 @@
             .content-header,
             .control-sidebar,
             .src-usage-report-toolbar {
+                display: none !important;
+            }
+            .src-sanction-admin-panel {
                 display: none !important;
             }
             .content,
@@ -370,5 +415,36 @@
                 Informe generado automáticamente al registrar la devolución de la reserva. Reserva #{{ $reserva->id }} · {{ $informeUso->created_at?->locale('es')->translatedFormat('d M Y · H:i') }}
             </footer>
         </article>
+
+        @can('editar-usuarios')
+            @role('Administracion')
+                <section class="src-sanction-admin-panel">
+                    <h2><i class="fas fa-user-lock mr-1" aria-hidden="true"></i> Sanción del solicitante</h2>
+                    @if ($sancionActiva)
+                        <div class="alert alert-danger">
+                            <strong>{{ $sancionActiva->tipo_etiqueta }} vigente.</strong>
+                            @if ($sancionActiva->tipo === 'temporal')
+                                Por {{ $sancionActiva->dias }} días, hasta {{ $sancionActiva->vence_at?->locale('es')->translatedFormat('d \d\e F \d\e Y \a \l\a\s H:i') }}.
+                            @else
+                                Sin fecha de vencimiento; requiere levantamiento manual.
+                            @endif
+                            <div class="mt-2">Motivo: {{ $sancionActiva->motivo }}</div>
+                        </div>
+                        <form method="POST" action="{{ route('sanciones.levantar', $sancionActiva) }}">
+                            @csrf
+                            @method('PATCH')
+                            <button class="btn btn-outline-danger" type="submit">Levantar sanción</button>
+                        </form>
+                    @elseif ($reserva->user && $reserva->user->id === auth()->id())
+                        <div class="alert alert-warning">
+                            No puedes suspender tu propia cuenta.
+                            @error('tipo')<div class="mt-1"><strong>{{ $message }}</strong></div>@enderror
+                        </div>
+                    @elseif ($reserva->user)
+                        @include('sanciones._form', ['user' => $reserva->user, 'informeUso' => $informeUso])
+                    @endif
+                </section>
+            @endrole
+        @endcan
     </main>
 @stop

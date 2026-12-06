@@ -17,11 +17,15 @@ class UserController extends Controller
         $this->middleware('permission:crear-usuarios', ['only' => ['create', 'store']]);
         $this->middleware('permission:editar-usuarios', ['only' => ['edit', 'update']]);
         $this->middleware('permission:borrar-usuarios', ['only' => ['destroy']]);
+        $this->middleware('permission:ver-usuarios', ['only' => ['show']]);
     }
 
     public function index(Request $request)
     {
-        $query = User::query()->with('roles');
+        $query = User::query()->with([
+            'roles',
+            'sanciones' => fn ($sanciones) => $sanciones->vigente(),
+        ]);
         $search = trim((string) $request->query('search', ''));
 
         if ($search !== '') {
@@ -39,13 +43,19 @@ class UserController extends Controller
 
         $estado = $request->query('estado');
         if ($estado === 'activo') {
-            $query->where('estado', 'activo');
+            $query->where('estado', 'activo')
+                ->whereDoesntHave('sanciones', fn ($sanciones) => $sanciones->vigente());
         } elseif ($estado === 'inactivos') {
-            $query->where('estado', '!=', 'activo');
+            $query->where(function ($query) {
+                $query->where('estado', '!=', 'activo')
+                    ->orWhereHas('sanciones', fn ($sanciones) => $sanciones->vigente());
+            });
         }
 
         $totalUsuarios = User::count();
-        $usuariosActivos = User::where('estado', 'activo')->count();
+        $usuariosActivos = User::where('estado', 'activo')
+            ->whereDoesntHave('sanciones', fn ($sanciones) => $sanciones->vigente())
+            ->count();
         $usuariosInactivos = $totalUsuarios - $usuariosActivos;
 
         $users = $query->orderBy('name')
@@ -83,9 +93,15 @@ class UserController extends Controller
 
     public function show(string $id)
     {
-        $user = User::with('roles')->findOrFail($id);
+        $user = User::with([
+            'roles',
+            'sanciones.aplicadaPor.roles',
+            'sanciones.levantadaPor.roles',
+            'sanciones.reserva',
+        ])->findOrFail($id);
+        $sancionActiva = $user->sancionActiva();
 
-        return view('users.show', compact('user'));
+        return view('users.show', compact('user', 'sancionActiva'));
     }
 
     public function edit(string $id)

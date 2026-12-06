@@ -13,6 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         // REGISTRO DE ALIAS DE MIDDLEWARES (Laravel 11)
         $middleware->alias([
+            'account-not-suspended' => \App\Http\Middleware\EnsureAccountNotSuspended::class,
             'two-factor' => \App\Http\Middleware\EnsureTwoFactorVerified::class,
 
             // Registramos el alias 'permission' que te está pidiendo Spatie

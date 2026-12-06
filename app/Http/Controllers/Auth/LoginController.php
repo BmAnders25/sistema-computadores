@@ -21,6 +21,17 @@ class LoginController extends Controller
 
     protected function authenticated(Request $request, $user)
     {
+        $sancion = $user->sancionActiva();
+        if ($sancion) {
+            $this->guard()->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            throw ValidationException::withMessages([
+                $this->username() => $sancion->mensajeParaUsuario(),
+            ]);
+        }
+
         // Validar estado activo de la cuenta institucional
         if (! $user->esActivo()) {
             $this->guard()->logout();

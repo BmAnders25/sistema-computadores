@@ -2,16 +2,25 @@
 
 namespace App\Notifications;
 
+use App\Models\Reserva;
+
 class RecordatorioFinReserva extends RecordatorioReserva
 {
+    public function __construct(Reserva $reserva, private ?int $minutosHito = null)
+    {
+        parent::__construct($reserva);
+    }
+
     protected function tipo(): string
     {
-        return 'fin';
+        return $this->minutosHito ? 'fin_'.$this->minutosHito : 'fin';
     }
 
     protected function titulo(): string
     {
-        return 'Tu reserva está por finalizar';
+        return $this->minutosHito
+            ? "Tu reserva finaliza en {$this->minutosHito} minutos"
+            : 'Tu reserva está por finalizar';
     }
 
     protected function accion(): string

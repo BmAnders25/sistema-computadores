@@ -394,6 +394,7 @@
                         <span class="src-notification-icon">
                             <i class="fas {{ match ($datos['tipo'] ?? '') {
                                 'fin' => 'fa-hourglass-end',
+                                'fin_15', 'fin_10', 'fin_5' => 'fa-hourglass-end',
                                 'inicio' => 'fa-clock',
                                 'confirmacion' => 'fa-calendar-check',
                                 'no_show' => 'fa-user-clock',

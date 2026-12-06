@@ -20,5 +20,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('reservas:recordatorios')
-    ->everyFiveMinutes()
+    ->everyMinute()
     ->withoutOverlapping();

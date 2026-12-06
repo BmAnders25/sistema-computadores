@@ -14,9 +14,11 @@ use Throwable;
 
 class EnviarRecordatoriosReservas extends Command
 {
+    private const FIN_HITOS_MINUTOS = [15, 10, 5];
+
     protected $signature = 'reservas:recordatorios';
 
-    protected $description = 'Envía recordatorios de inicio y fin de reservas próximas.';
+    protected $description = 'Envía el aviso de inicio, los hitos de fin y recordatorios de uso.';
 
     public function handle(): int
     {
@@ -28,10 +30,9 @@ class EnviarRecordatoriosReservas extends Command
             ->get();
 
         $iniciosEnviados = 0;
-        $finesEnviados = 0;
+        $finesPorHito = array_fill_keys(self::FIN_HITOS_MINUTOS, 0);
         $usosEnviados = 0;
         $minutosInicio = max(1, (int) config('reservas.recordatorios.inicio_minutos', 30));
-        $minutosFin = max(1, (int) config('reservas.recordatorios.fin_minutos', 15));
         $intervaloUso = max(1, (int) config('reservas.recordatorios.uso_intervalo_minutos', 30));
 
         foreach ($reservas as $reserva) {
@@ -67,28 +68,33 @@ class EnviarRecordatoriosReservas extends Command
                     config('app.timezone')
                 );
 
-                if ($reserva->user->estado === 'activo'
-                    && $this->estaDentroDeVentana($ahora, $fin, $minutosFin)
-                    && $this->enviarUnaVez(
-                        $reserva,
-                        'recordatorio_fin_enviado_at',
-                        RecordatorioFinReserva::class,
-                        'entregada'
-                    )) {
-                    $finesEnviados++;
+                if ($reserva->user->estado === 'activo') {
+                    foreach (self::FIN_HITOS_MINUTOS as $minutosHito) {
+                        if ($this->estaDentroDeHitoFin($ahora, $fin, $minutosHito)
+                            && $this->enviarFinUnaVez($reserva, $minutosHito)) {
+                            $finesPorHito[$minutosHito]++;
+                        }
+                    }
                 }
 
                 if ($reserva->user->estado === 'activo'
                     && $inicio->lessThanOrEqualTo($ahora)
                     && $fin->greaterThan($ahora)
-                    && ! $this->estaDentroDeVentana($ahora, $fin, $minutosFin)
+                    && ! $this->estaDentroDeVentana($ahora, $fin, max(self::FIN_HITOS_MINUTOS) + 1)
                     && $this->enviarRecordatorioUso($reserva, $ahora, $intervaloUso)) {
                     $usosEnviados++;
                 }
             }
         }
 
+        $finesEnviados = array_sum($finesPorHito);
         $this->info("Inicio: {$iniciosEnviados} enviados, Fin: {$finesEnviados} enviados");
+        foreach ($finesPorHito as $minutos => $cantidad) {
+            if ($cantidad > 0) {
+                $this->line("Fin {$minutos} minutos: {$cantidad} enviados");
+            }
+        }
+
         if ($usosEnviados > 0) {
             $this->info("Uso: {$usosEnviados} enviados");
         }
@@ -100,6 +106,59 @@ class EnviarRecordatoriosReservas extends Command
     {
         return $objetivo->greaterThan($ahora)
             && $objetivo->lessThanOrEqualTo($ahora->copy()->addMinutes($minutosMaximos));
+    }
+
+    private function estaDentroDeHitoFin(Carbon $ahora, Carbon $fin, int $minutosHito): bool
+    {
+        $segundosRestantes = $ahora->diffInSeconds($fin, false);
+
+        return $segundosRestantes > 0
+            && $segundosRestantes <= ($minutosHito + 1) * 60
+            && $segundosRestantes > ($minutosHito - 1) * 60;
+    }
+
+    private function enviarFinUnaVez(Reserva $reserva, int $minutosHito): bool
+    {
+        $columna = match ($minutosHito) {
+            15 => 'recordatorio_fin_enviado_at',
+            10 => 'recordatorio_fin_10_enviado_at',
+            5 => 'recordatorio_fin_5_enviado_at',
+            default => throw new \InvalidArgumentException('Hito de finalización no válido.'),
+        };
+        $marca = Carbon::now(config('app.timezone'));
+        $actualizadas = Reserva::query()
+            ->whereKey($reserva->getKey())
+            ->where('estado', 'entregada')
+            ->whereNull($columna)
+            ->update([$columna => $marca]);
+
+        if ($actualizadas !== 1) {
+            return false;
+        }
+
+        try {
+            Notification::sendNow(
+                $reserva->user,
+                new RecordatorioFinReserva($reserva, $minutosHito),
+                ['database']
+            );
+
+            return true;
+        } catch (Throwable $exception) {
+            Reserva::query()
+                ->whereKey($reserva->getKey())
+                ->where($columna, $marca)
+                ->update([$columna => null]);
+
+            Log::warning('No se pudo enviar un recordatorio de finalización de reserva.', [
+                'reserva_id' => $reserva->getKey(),
+                'user_id' => $reserva->user->getKey(),
+                'minutos_hito' => $minutosHito,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return false;
+        }
     }
 
     /**

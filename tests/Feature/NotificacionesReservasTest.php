@@ -7,6 +7,7 @@ use App\Models\Reserva;
 use App\Models\User;
 use App\Notifications\RecordatorioFinReserva;
 use App\Notifications\RecordatorioInicioReserva;
+use App\Notifications\RecordatorioUsoReserva;
 use Database\Seeders\NotificacionesPruebaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -54,7 +55,7 @@ class NotificacionesReservasTest extends TestCase
         $this->assertSame('Tu reserva está por comenzar', $datos['titulo']);
         $this->assertSame('inicio', $datos['tipo']);
         $this->assertSame($reservaInicio->id, $datos['reserva_id']);
-            $this->assertStringContainsString('inicia en 20 minutos', $datos['mensaje']);
+        $this->assertStringContainsString('inicia en 20 minutos', $datos['mensaje']);
         $this->assertStringNotContainsString('quedó registrada', $datos['mensaje']);
         $this->assertStringNotContainsString('está por finalizar', $datos['mensaje']);
 
@@ -96,6 +97,52 @@ class NotificacionesReservasTest extends TestCase
         $this->assertSame('Tu reserva está por finalizar', $correoFin->subject);
         $this->assertContains($datosFin['mensaje'], $correoFin->introLines);
         $this->assertStringNotContainsString('restablecer contraseña', mb_strtolower(implode(' ', $correoFin->introLines)));
+        $this->assertNotNull($reservaFin->fresh()->recordatorio_fin_10_enviado_at);
+        $this->assertNull($reservaFin->fresh()->recordatorio_fin_enviado_at);
+    }
+
+    public function test_finish_reminder_sends_distinct_idempotent_fifteen_ten_and_five_minute_milestones(): void
+    {
+        Notification::fake();
+        $ahora = Carbon::parse('2026-11-22 08:00:00', config('app.timezone'));
+        Carbon::setTestNow($ahora);
+        $usuario = $this->crearUsuario('activo');
+        $reserva = $this->crearReserva($usuario, 'entregada', '07:00:00', '08:15:00');
+        $reserva->update(['entregado_at' => $ahora->copy()->subHour()]);
+        $datosPorHito = [];
+
+        foreach ([
+            15 => '08:00:00',
+            10 => '08:05:00',
+            5 => '08:10:00',
+        ] as $minutos => $horaPrueba) {
+            Carbon::setTestNow(Carbon::parse('2026-11-22 '.$horaPrueba, config('app.timezone')));
+
+            $this->artisan('reservas:recordatorios')
+                ->expectsOutput('Inicio: 0 enviados, Fin: 1 enviados')
+                ->expectsOutput("Fin {$minutos} minutos: 1 enviados")
+                ->assertExitCode(0);
+
+            $notificacion = Notification::sent($usuario, RecordatorioFinReserva::class)->last();
+            $datosPorHito[$minutos] = $notificacion->toArray($usuario);
+        }
+
+        $this->artisan('reservas:recordatorios')
+            ->expectsOutput('Inicio: 0 enviados, Fin: 0 enviados')
+            ->assertExitCode(0);
+
+        Notification::assertSentToTimes($usuario, RecordatorioFinReserva::class, 3);
+        Notification::assertNotSentTo($usuario, RecordatorioUsoReserva::class);
+        foreach ([15, 10, 5] as $minutos) {
+            $datos = $datosPorHito[$minutos];
+            $this->assertSame('fin_'.$minutos, $datos['tipo']);
+            $this->assertSame("Tu reserva finaliza en {$minutos} minutos", $datos['titulo']);
+            $this->assertStringContainsString('finaliza en '.$minutos.' minutos', $datos['mensaje']);
+        }
+
+        $this->assertNotNull($reserva->fresh()->recordatorio_fin_enviado_at);
+        $this->assertNotNull($reserva->fresh()->recordatorio_fin_10_enviado_at);
+        $this->assertNotNull($reserva->fresh()->recordatorio_fin_5_enviado_at);
     }
 
     public function test_reminder_messages_format_remaining_days_hours_minutes_and_seconds(): void
@@ -141,10 +188,11 @@ class NotificacionesReservasTest extends TestCase
         $usuarioInicio = $this->crearUsuario('activo');
         $usuarioFin = $this->crearUsuario('activo');
         $reservaInicio = $this->crearReserva($usuarioInicio, 'pendiente', '08:00:30', '09:00:00');
-        $reservaFin = $this->crearReserva($usuarioFin, 'entregada', '07:00:00', '08:00:45');
+        $reservaFin = $this->crearReserva($usuarioFin, 'entregada', '07:00:00', '08:05:45');
 
         $this->artisan('reservas:recordatorios')
             ->expectsOutput('Inicio: 1 enviados, Fin: 1 enviados')
+            ->expectsOutput('Fin 5 minutos: 1 enviados')
             ->assertExitCode(0);
 
         Notification::assertSentTo($usuarioInicio, RecordatorioInicioReserva::class, function ($notification) use ($usuarioInicio) {
@@ -156,11 +204,11 @@ class NotificacionesReservasTest extends TestCase
         Notification::assertSentTo($usuarioFin, RecordatorioFinReserva::class, function ($notification) use ($usuarioFin) {
             return str_contains(
                 $notification->toArray($usuarioFin)['mensaje'],
-                'finaliza en 45 segundos'
+                'finaliza en 5 minutos y 45 segundos'
             );
         });
         $this->assertNotNull($reservaInicio->fresh()->recordatorio_inicio_enviado_at);
-        $this->assertNotNull($reservaFin->fresh()->recordatorio_fin_enviado_at);
+        $this->assertNotNull($reservaFin->fresh()->recordatorio_fin_5_enviado_at);
     }
 
     public function test_users_can_only_read_their_own_notifications_and_can_clear_all_unread(): void
@@ -304,6 +352,8 @@ class NotificacionesReservasTest extends TestCase
         $reservaInicio->newQuery()->whereKey($reservaInicio->getKey())->update([
             'recordatorio_inicio_enviado_at' => $ahora,
             'recordatorio_fin_enviado_at' => $ahora,
+            'recordatorio_fin_10_enviado_at' => $ahora,
+            'recordatorio_fin_5_enviado_at' => $ahora,
         ]);
 
         $this->seed(NotificacionesPruebaSeeder::class);
@@ -311,6 +361,8 @@ class NotificacionesReservasTest extends TestCase
         $this->assertDatabaseCount('reservas', 4);
         $this->assertNull($reservaInicio->fresh()->recordatorio_inicio_enviado_at);
         $this->assertNull($reservaInicio->fresh()->recordatorio_fin_enviado_at);
+        $this->assertNull($reservaInicio->fresh()->recordatorio_fin_10_enviado_at);
+        $this->assertNull($reservaInicio->fresh()->recordatorio_fin_5_enviado_at);
     }
 
     private function crearUsuario(string $estado): User

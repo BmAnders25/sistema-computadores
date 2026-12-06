@@ -7,6 +7,7 @@ use App\Models\BloqueHorario;
 use App\Models\Computador;
 use App\Models\Reserva;
 use App\Models\User;
+use App\Notifications\RecordatorioFinReserva;
 use App\Notifications\RecordatorioInicioReserva;
 use App\Notifications\RecordatorioUsoReserva;
 use App\Notifications\ReservaConfirmada;
@@ -212,6 +213,7 @@ class HerramientasPruebaTest extends TestCase
     {
         $this->app['env'] = 'local';
         Carbon::setTestNow(Carbon::parse('2026-11-23 08:00:00', config('app.timezone')));
+        Notification::fake();
         $admin = $this->userWithRole('Administracion');
         $aulas = [
             Aula::create([
@@ -246,9 +248,35 @@ class HerramientasPruebaTest extends TestCase
 
         $this->assertDatabaseHas('users', ['email' => 'prueba.inicio@unipamplona.edu.co']);
         $this->assertDatabaseHas('users', ['email' => 'prueba.fin@unipamplona.edu.co']);
+        $this->assertDatabaseHas('users', ['email' => 'prueba.fin10@unipamplona.edu.co']);
+        $this->assertDatabaseHas('users', ['email' => 'prueba.fin5@unipamplona.edu.co']);
         $this->assertDatabaseHas('users', ['email' => 'prueba.uso@unipamplona.edu.co']);
         $this->assertDatabaseHas('users', ['email' => 'prueba.docente@unipamplona.edu.co']);
-        $this->assertSame(4, User::query()->where('email', 'like', 'prueba.%')->count());
+        $this->assertSame(6, User::query()->where('email', 'like', 'prueba.%')->count());
+
+        $this->actingAs($admin)
+            ->withSession($this->sessionConCsrf(['two_factor_passed' => true]))
+            ->post(route('herramientas.prueba.recordatorios'), $this->datosConCsrf())
+            ->assertRedirect(route('herramientas.prueba'))
+            ->assertSessionHas('resultado', function (string $resultado): bool {
+                return str_contains($resultado, 'Fin 15 minutos: 1 enviados')
+                    && str_contains($resultado, 'Fin 10 minutos: 1 enviados')
+                    && str_contains($resultado, 'Fin 5 minutos: 1 enviados');
+            });
+
+        foreach ([
+            'prueba.fin@unipamplona.edu.co' => 15,
+            'prueba.fin10@unipamplona.edu.co' => 10,
+            'prueba.fin5@unipamplona.edu.co' => 5,
+        ] as $email => $hito) {
+            $usuario = User::query()->where('email', $email)->firstOrFail();
+            Notification::assertSentTo($usuario, RecordatorioFinReserva::class, function (RecordatorioFinReserva $notification) use ($usuario, $hito): bool {
+                $datos = $notification->toArray($usuario);
+
+                return $datos['tipo'] === 'fin_'.$hito
+                    && $datos['titulo'] === "Tu reserva finaliza en {$hito} minutos";
+            });
+        }
     }
 
     public function test_tools_show_lifecycle_actions_for_the_latest_test_reservation(): void

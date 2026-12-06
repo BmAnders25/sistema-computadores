@@ -172,6 +172,8 @@ abstract class BasePruebaSeeder extends Seeder
             ->update([
                 'recordatorio_inicio_enviado_at' => null,
                 'recordatorio_fin_enviado_at' => null,
+                'recordatorio_fin_10_enviado_at' => null,
+                'recordatorio_fin_5_enviado_at' => null,
                 'recordatorio_uso_enviado_at' => null,
             ]);
 

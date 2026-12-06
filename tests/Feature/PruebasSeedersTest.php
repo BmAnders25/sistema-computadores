@@ -65,7 +65,7 @@ class PruebasSeedersTest extends TestCase
         }
 
         $this->seed(PruebasSeeder::class);
-        $this->assertSame(13, Reserva::query()->count());
+        $this->assertSame(15, Reserva::query()->count());
         Notification::assertNothingSent();
         $this->assertSame(1, Reserva::query()->whereNotNull('aula_id')->count());
 
@@ -78,17 +78,21 @@ class PruebasSeedersTest extends TestCase
         Reserva::query()->whereKey($reservaInicio->getKey())->update([
             'recordatorio_inicio_enviado_at' => Carbon::now(config('app.timezone')),
             'recordatorio_fin_enviado_at' => Carbon::now(config('app.timezone')),
+            'recordatorio_fin_10_enviado_at' => Carbon::now(config('app.timezone')),
+            'recordatorio_fin_5_enviado_at' => Carbon::now(config('app.timezone')),
         ]);
 
         $this->seed(PruebasSeeder::class);
-        $this->assertSame(13, Reserva::query()->count());
+        $this->assertSame(15, Reserva::query()->count());
         Notification::assertNothingSent();
         $this->assertSame('pendiente', $reservaInicio->fresh()->estado);
         $this->assertNull($reservaInicio->fresh()->recordatorio_inicio_enviado_at);
         $this->assertNull($reservaInicio->fresh()->recordatorio_fin_enviado_at);
+        $this->assertNull($reservaInicio->fresh()->recordatorio_fin_10_enviado_at);
+        $this->assertNull($reservaInicio->fresh()->recordatorio_fin_5_enviado_at);
 
         $usuarios = User::query()->where('email', 'like', 'prueba.%')->get();
-        $this->assertCount(6, $usuarios);
+        $this->assertCount(8, $usuarios);
         foreach ($usuarios as $usuario) {
             $this->assertSame('activo', $usuario->estado);
             $this->assertNotNull($usuario->email_verified_at);

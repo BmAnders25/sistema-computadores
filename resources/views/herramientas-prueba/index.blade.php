@@ -24,7 +24,7 @@
                 <span><i class="fas fa-bell" aria-hidden="true"></i></span>
                 <div>
                     <h2>Recordatorios</h2>
-                    <p>Incluye avisos de inicio, fin y uso; usa escenarios locales reiniciables.</p>
+                    <p>Incluye inicio dinámico, fin a 15/10/5 minutos y uso. Reinicia los escenarios y ejecuta la evaluación para generar los avisos pendientes.</p>
                 </div>
             </header>
             <div class="src-test-tools-actions">
@@ -72,6 +72,14 @@
                                     \Illuminate\Support\Str::after($usuario->email, 'prueba.'),
                                     '@'
                                 );
+                                $escenario = match ($escenario) {
+                                    'fin' => 'Fin · 15 minutos',
+                                    'fin10' => 'Fin · 10 minutos',
+                                    'fin5' => 'Fin · 5 minutos',
+                                    'inicio' => 'Inicio · tiempo dinámico',
+                                    'uso' => 'En uso · periódico',
+                                    default => $escenario,
+                                };
                             @endphp
                             <tr>
                                 <td><strong>{{ $usuario->name }}</strong><small>{{ $usuario->email }}</small></td>

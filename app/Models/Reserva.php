@@ -19,6 +19,8 @@ class Reserva extends Model
         'devuelto_at' => 'datetime',
         'recordatorio_inicio_enviado_at' => 'datetime',
         'recordatorio_fin_enviado_at' => 'datetime',
+        'recordatorio_fin_10_enviado_at' => 'datetime',
+        'recordatorio_fin_5_enviado_at' => 'datetime',
         'recordatorio_uso_enviado_at' => 'datetime',
     ];
 

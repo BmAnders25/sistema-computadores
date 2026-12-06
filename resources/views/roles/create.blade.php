@@ -14,7 +14,6 @@
     <div class="src-form-page">
         <form method="POST" action="{{ route('roles.store') }}" enctype="multipart/form-data">
             @csrf
-            <x-src-validation-errors />
 
             <section class="src-form-section">
                 <header class="src-form-section-heading">

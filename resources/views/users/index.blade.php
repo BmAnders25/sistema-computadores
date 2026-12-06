@@ -11,13 +11,6 @@
 @stop
 
 @section('content')
-    @if (session('error'))
-        <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
-    @endif
-    @if ($message = Session::get('success'))
-        <div class="alert alert-success" role="status">{{ $message }}</div>
-    @endif
-
     @php
         $catalogHeaders = ['Nombre', 'Correo', 'Código institucional', 'Rol', 'Estado', 'Programa'];
     @endphp

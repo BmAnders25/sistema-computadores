@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Reserva;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -49,6 +50,13 @@ class NotificacionController extends Controller
         $notificacion->markAsRead();
 
         $url = $notificacion->data['url'] ?? route('reservas.index');
+        $reservaId = $notificacion->data['reserva_id'] ?? null;
+
+        if ((is_int($reservaId) || (is_string($reservaId) && ctype_digit($reservaId)))
+            && Reserva::query()->whereKey($reservaId)->exists()) {
+            $url = route('reservas.show', $reservaId);
+        }
+
         $host = parse_url($url, PHP_URL_HOST);
         $scheme = parse_url($url, PHP_URL_SCHEME);
 

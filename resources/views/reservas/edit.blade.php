@@ -12,16 +12,6 @@
 
 @section('content')
     <div class="src-form-page">
-        @if ($errors->any())
-            <div class="alert alert-danger" role="alert">
-                <ul class="mb-0">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
         <form method="POST" action="{{ route('reservas.update', $reserva) }}">
             @csrf
             @method('PUT')

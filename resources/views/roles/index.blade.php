@@ -11,13 +11,6 @@
 @stop
 
 @section('content')
-    @if ($message = Session::get('success'))
-        <div class="alert alert-success" role="status">{{ $message }}</div>
-    @endif
-    @if (session('error'))
-        <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
-    @endif
-
     @php
         $catalogHeaders = ['Rol', 'Usuarios asignados', 'Permisos asignados'];
     @endphp

@@ -52,16 +52,6 @@
         </button>
     </form>
 
-    @if ($errors->any())
-        <div class="alert alert-danger" role="alert">
-            <ul class="mb-0">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
     <section class="src-report-kpis" aria-label="Resumen de ocupación">
         <article>
             <span><i class="fas fa-chart-pie" aria-hidden="true"></i></span>

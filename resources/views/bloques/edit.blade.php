@@ -15,7 +15,6 @@
         <form method="POST" action="{{ route('bloques-horarios.update', $bloqueHorario->id) }}">
             @csrf
             @method('PUT')
-            <x-src-validation-errors />
 
             <section class="src-form-section">
                 <header class="src-form-section-heading">

@@ -21,13 +21,6 @@
         data-catalog-title="Aulas y laboratorios · S.R.C"
         data-catalog-filename="aulas-laboratorios"
     >
-        @if (session('success'))
-            <div class="alert alert-success" role="status">{{ session('success') }}</div>
-        @endif
-        @if (session('error'))
-            <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
-        @endif
-
         <div class="src-catalog-create-row">
             @can('crear-aulas')
                 <a class="src-catalog-create-button" href="{{ route('aulas.create') }}">

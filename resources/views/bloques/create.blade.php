@@ -14,7 +14,6 @@
     <div class="src-form-page">
         <form method="POST" action="{{ route('bloques-horarios.store') }}">
             @csrf
-            <x-src-validation-errors />
 
             <section class="src-form-section">
                 <header class="src-form-section-heading">

@@ -18,7 +18,6 @@
     <div class="src-computer-form-page">
         <form class="src-computer-form" method="POST" action="{{ route('computadores.store') }}">
             @csrf
-            <x-src-validation-errors />
 
             <section class="src-computer-form-section">
                 <header>

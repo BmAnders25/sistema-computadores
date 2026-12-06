@@ -29,16 +29,6 @@
     @endphp
 
     <div class="src-reservations-page">
-        @if ($message = Session::get('success'))
-            <div class="alert alert-success" role="status">{{ $message }}</div>
-        @endif
-        @if ($message = Session::get('error'))
-            <div class="alert alert-danger" role="alert">{{ $message }}</div>
-        @endif
-        @if ($message = Session::get('warning'))
-            <div class="alert alert-warning" role="alert">{{ $message }}</div>
-        @endif
-
         <div class="src-reservations-heading">
             <h3>Historial de reservas</h3>
         </div>
@@ -291,25 +281,6 @@
 
 @section('js')
     <script>
-        @if ($message = Session::get('success'))
-            Swal.fire({
-                title: '¡Éxito!',
-                text: @json($message),
-                timer: 2500,
-                icon: 'success',
-                confirmButtonColor: '#a6262e'
-            });
-        @endif
-
-        @if ($message = Session::get('error'))
-            Swal.fire({
-                title: 'Atención',
-                text: @json($message),
-                icon: 'error',
-                confirmButtonColor: '#a6262e'
-            });
-        @endif
-
         (function () {
             var list = document.getElementById('reservationsList');
             if (!list) return;

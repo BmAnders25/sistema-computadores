@@ -16,13 +16,6 @@
     @endphp
 
     <div class="src-computers-page">
-        @if ($message = Session::get('success'))
-            <div class="alert alert-success" role="status">{{ $message }}</div>
-        @endif
-        @if ($message = Session::get('error'))
-            <div class="alert alert-danger" role="alert">{{ $message }}</div>
-        @endif
-
         <div class="src-computers-create-row">
             @can('crear-computadores')
                 <a class="src-computers-create-button" href="{{ route('computadores.create') }}">
@@ -510,24 +503,6 @@
                 });
             });
 
-            @if ($message = Session::get('success'))
-                Swal.fire({
-                    title: '¡Operación exitosa!',
-                    text: @json($message),
-                    timer: 2500,
-                    icon: 'success',
-                    confirmButtonColor: '#a6262e'
-                });
-            @endif
-
-            @if ($message = Session::get('error'))
-                Swal.fire({
-                    title: 'Acción no permitida',
-                    text: @json($message),
-                    icon: 'error',
-                    confirmButtonColor: '#a6262e'
-                });
-            @endif
         })();
     </script>
 @stop

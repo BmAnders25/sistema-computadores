@@ -16,6 +16,6 @@ class RecordatorioInicioReserva extends RecordatorioReserva
 
     protected function accion(): string
     {
-        return 'comienza en unos minutos';
+        return 'inicia en '.$this->tiempoRestante($this->momentoBloque('hora_inicio'));
     }
 }

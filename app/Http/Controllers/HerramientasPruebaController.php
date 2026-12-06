@@ -48,6 +48,7 @@ class HerramientasPruebaController extends Controller
         foreach ([
             \Database\Seeders\PruebaRecordatorioInicioSeeder::class,
             \Database\Seeders\PruebaRecordatorioFinSeeder::class,
+            \Database\Seeders\PruebaRecordatorioUsoSeeder::class,
             \Database\Seeders\PruebaRecordatorioAulaSeeder::class,
         ] as $seeder) {
             $codigo = Artisan::call('db:seed', [

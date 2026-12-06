@@ -16,7 +16,6 @@
     <div class="src-catalog-form-page">
         <form class="src-catalog-form" method="POST" action="{{ route('aulas.store') }}">
             @csrf
-            <x-src-validation-errors />
 
             <section class="src-catalog-form-section">
                 <header><span><i class="fas fa-building" aria-hidden="true"></i></span><h2>Identificación del espacio</h2></header>

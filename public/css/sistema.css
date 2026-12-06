@@ -5354,6 +5354,23 @@ body.register-page {
     font-size: 0.8rem;
 }
 
+.src-test-tools-lifecycle-actions {
+    margin-top: 0.5rem;
+}
+
+.src-test-tools-lifecycle-actions .src-test-tools-small-action {
+    min-height: 32px;
+    color: #7b1e24;
+    background: #fffafa;
+    border-color: #e7c7ca;
+}
+
+.src-test-tools-lifecycle-actions .src-test-tools-small-action:hover {
+    color: #fff;
+    background: #8e1921;
+    border-color: #8e1921;
+}
+
 .src-test-tools-table td,
 .src-test-tools-table th {
     vertical-align: middle;

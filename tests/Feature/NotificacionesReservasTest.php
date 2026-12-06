@@ -51,9 +51,17 @@ class NotificacionesReservasTest extends TestCase
 
         $datos = (new RecordatorioInicioReserva($reservaInicio->load('bloque')))->toArray($activo);
         $this->assertSame(['titulo', 'mensaje', 'url', 'tipo', 'reserva_id'], array_keys($datos));
+        $this->assertSame('Tu reserva está por comenzar', $datos['titulo']);
         $this->assertSame('inicio', $datos['tipo']);
         $this->assertSame($reservaInicio->id, $datos['reserva_id']);
-        $this->assertStringContainsString('comienza en unos minutos', $datos['mensaje']);
+            $this->assertStringContainsString('inicia en 20 minutos', $datos['mensaje']);
+        $this->assertStringNotContainsString('quedó registrada', $datos['mensaje']);
+        $this->assertStringNotContainsString('está por finalizar', $datos['mensaje']);
+
+        $correo = (new RecordatorioInicioReserva($reservaInicio))->toMail($activo);
+        $this->assertSame('Tu reserva está por comenzar', $correo->subject);
+        $this->assertContains($datos['mensaje'], $correo->introLines);
+        $this->assertStringNotContainsString('restablecer contraseña', mb_strtolower(implode(' ', $correo->introLines)));
     }
 
     public function test_finish_reminder_is_sent_only_for_an_active_loan_ending_within_fifteen_minutes(): void
@@ -64,7 +72,7 @@ class NotificacionesReservasTest extends TestCase
         $entregada = $this->crearUsuario('activo');
         $devuelta = $this->crearUsuario('activo');
         $cancelada = $this->crearUsuario('activo');
-        $this->crearReserva($entregada, 'entregada', '07:00:00', '08:10:00');
+        $reservaFin = $this->crearReserva($entregada, 'entregada', '07:00:00', '08:10:00');
         $this->crearReserva($devuelta, 'devuelta', '07:00:00', '08:10:00');
         $this->crearReserva($cancelada, 'cancelada', '07:00:00', '08:10:00');
 
@@ -75,13 +83,92 @@ class NotificacionesReservasTest extends TestCase
         Notification::assertSentTo($entregada, RecordatorioFinReserva::class, 1);
         Notification::assertNotSentTo($devuelta, RecordatorioFinReserva::class);
         Notification::assertNotSentTo($cancelada, RecordatorioFinReserva::class);
+
+        $notificacionFin = new RecordatorioFinReserva($reservaFin->load('bloque'));
+        $datosFin = $notificacionFin->toArray($entregada);
+        $this->assertSame('Tu reserva está por finalizar', $datosFin['titulo']);
+        $this->assertSame('fin', $datosFin['tipo']);
+        $this->assertStringContainsString('finaliza en 10 minutos', $datosFin['mensaje']);
+        $this->assertStringContainsString('liberar el aula o devolver el equipo', $datosFin['mensaje']);
+        $this->assertStringNotContainsString('inicia en', $datosFin['mensaje']);
+
+        $correoFin = $notificacionFin->toMail($entregada);
+        $this->assertSame('Tu reserva está por finalizar', $correoFin->subject);
+        $this->assertContains($datosFin['mensaje'], $correoFin->introLines);
+        $this->assertStringNotContainsString('restablecer contraseña', mb_strtolower(implode(' ', $correoFin->introLines)));
+    }
+
+    public function test_reminder_messages_format_remaining_days_hours_minutes_and_seconds(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-22 08:00:00', config('app.timezone')));
+        $usuario = $this->crearUsuario('activo');
+
+        $segundos = $this->crearReserva($usuario, 'pendiente', '08:00:30', '09:00:00');
+        $minutos = $this->crearReserva($usuario, 'pendiente', '08:01:30', '09:00:00');
+        $horas = $this->crearReserva($usuario, 'pendiente', '11:01:30', '12:00:00');
+        $dias = $this->crearReserva($usuario, 'pendiente', '08:00:00', '09:00:00');
+        $dias->fecha = Carbon::now(config('app.timezone'))->addDay()->toDateString();
+
+        $this->assertStringContainsString(
+            'inicia en 30 segundos',
+            (new RecordatorioInicioReserva($segundos->load('bloque')))->toArray($usuario)['mensaje']
+        );
+        $this->assertStringContainsString(
+            'inicia en 1 minuto y 30 segundos',
+            (new RecordatorioInicioReserva($minutos->load('bloque')))->toArray($usuario)['mensaje']
+        );
+        $this->assertStringContainsString(
+            'inicia en 3 horas y 1 minuto',
+            (new RecordatorioInicioReserva($horas->load('bloque')))->toArray($usuario)['mensaje']
+        );
+        $this->assertStringContainsString(
+            'inicia en 1 día',
+            (new RecordatorioInicioReserva($dias->load('bloque')))->toArray($usuario)['mensaje']
+        );
+
+        Carbon::setTestNow(Carbon::parse('2026-11-22 08:00:31', config('app.timezone')));
+        $finPasado = $this->crearReserva($usuario, 'entregada', '07:00:00', '08:00:30');
+        $this->assertStringContainsString(
+            'finaliza en 0 segundos',
+            (new RecordatorioFinReserva($finPasado->load('bloque')))->toArray($usuario)['mensaje']
+        );
+    }
+
+    public function test_reminder_command_sends_start_and_finish_notices_with_seconds_remaining(): void
+    {
+        Notification::fake();
+        Carbon::setTestNow(Carbon::parse('2026-11-22 08:00:00', config('app.timezone')));
+        $usuarioInicio = $this->crearUsuario('activo');
+        $usuarioFin = $this->crearUsuario('activo');
+        $reservaInicio = $this->crearReserva($usuarioInicio, 'pendiente', '08:00:30', '09:00:00');
+        $reservaFin = $this->crearReserva($usuarioFin, 'entregada', '07:00:00', '08:00:45');
+
+        $this->artisan('reservas:recordatorios')
+            ->expectsOutput('Inicio: 1 enviados, Fin: 1 enviados')
+            ->assertExitCode(0);
+
+        Notification::assertSentTo($usuarioInicio, RecordatorioInicioReserva::class, function ($notification) use ($usuarioInicio) {
+            return str_contains(
+                $notification->toArray($usuarioInicio)['mensaje'],
+                'inicia en 30 segundos'
+            );
+        });
+        Notification::assertSentTo($usuarioFin, RecordatorioFinReserva::class, function ($notification) use ($usuarioFin) {
+            return str_contains(
+                $notification->toArray($usuarioFin)['mensaje'],
+                'finaliza en 45 segundos'
+            );
+        });
+        $this->assertNotNull($reservaInicio->fresh()->recordatorio_inicio_enviado_at);
+        $this->assertNotNull($reservaFin->fresh()->recordatorio_fin_enviado_at);
     }
 
     public function test_users_can_only_read_their_own_notifications_and_can_clear_all_unread(): void
     {
         $propietario = $this->crearUsuario('activo');
         $otroUsuario = $this->crearUsuario('activo');
-        $propia = $this->crearNotificacion($propietario);
+        $reservaPropia = $this->crearReserva($propietario, 'pendiente', '08:00:00', '09:00:00');
+        $propia = $this->crearNotificacion($propietario, $reservaPropia);
         $ajena = $this->crearNotificacion($otroUsuario);
 
         $this->actingAs($propietario)
@@ -97,7 +184,7 @@ class NotificacionesReservasTest extends TestCase
         $this->actingAs($propietario)
             ->withSession(['two_factor_passed' => true])
             ->post(route('notificaciones.leer', $propia->id))
-            ->assertRedirect(route('reservas.index'));
+            ->assertRedirect(route('reservas.show', $reservaPropia));
 
         $this->actingAs($propietario)
             ->withSession(['two_factor_passed' => true])
@@ -107,7 +194,7 @@ class NotificacionesReservasTest extends TestCase
         $this->assertNotNull($propietario->notifications()->findOrFail($propia->id)->read_at);
         $this->assertNull($otroUsuario->notifications()->findOrFail($ajena->id)->read_at);
 
-        $this->crearNotificacion($propietario);
+        $this->crearNotificacion($propietario, $reservaPropia);
         $this->actingAs($propietario)
             ->withSession(['two_factor_passed' => true])
             ->post(route('notificaciones.leer-todas'))
@@ -120,6 +207,49 @@ class NotificacionesReservasTest extends TestCase
             ->assertJsonStructure(['label', 'label_color', 'dropdown'])
             ->assertJsonMissingPath('icon_color')
             ->assertJsonPath('label', 0);
+    }
+
+    public function test_notification_dropdown_links_do_not_reload_the_current_page(): void
+    {
+        $usuario = $this->crearUsuario('activo');
+        $response = $this->actingAs($usuario)
+            ->withSession(['two_factor_passed' => true])
+            ->get(route('notificaciones.index'))
+            ->assertOk();
+
+        $this->assertMatchesRegularExpression(
+            '/<li\b(?=[^>]*\bid="src-notificaciones")[^>]*>\s*<a\s+href="#"(?=[^>]*\bdata-toggle="dropdown")[^>]*>/s',
+            $response->getContent()
+        );
+        $this->assertStringContainsString(
+            'href="'.route('notificaciones.index').'" class="dropdown-item dropdown-footer"',
+            $response->getContent()
+        );
+    }
+
+    public function test_notification_dropdown_renders_post_actions_for_reading_and_read_all(): void
+    {
+        $usuario = $this->crearUsuario('activo');
+        $notificacion = $this->crearNotificacion($usuario);
+
+        $response = $this->actingAs($usuario)
+            ->withSession(['two_factor_passed' => true])
+            ->getJson(route('notificaciones.resumen'))
+            ->assertOk();
+
+        $dropdown = $response->json('dropdown');
+        $this->assertStringContainsString(
+            '<form action="'.route('notificaciones.leer', $notificacion->id).'" method="POST">',
+            $dropdown
+        );
+        $this->assertStringContainsString(
+            '<form action="'.route('notificaciones.leer-todas').'" method="POST" class="src-notification-read-all">',
+            $dropdown
+        );
+        $this->assertStringContainsString(
+            '<button type="submit" class="src-notification-dropdown-item is-unread">',
+            $dropdown
+        );
     }
 
     public function test_notification_test_seeder_is_repeatable_and_creates_expected_slots(): void
@@ -208,7 +338,7 @@ class NotificacionesReservasTest extends TestCase
         ]);
     }
 
-    private function crearNotificacion(User $usuario)
+    private function crearNotificacion(User $usuario, ?Reserva $reserva = null)
     {
         return $usuario->notifications()->create([
             'id' => (string) Str::uuid(),
@@ -218,7 +348,7 @@ class NotificacionesReservasTest extends TestCase
                 'mensaje' => 'Notificación de prueba',
                 'url' => route('reservas.index'),
                 'tipo' => 'inicio',
-                'reserva_id' => 1,
+                'reserva_id' => $reserva?->getKey() ?? 1,
             ],
         ]);
     }

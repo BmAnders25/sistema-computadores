@@ -19,7 +19,6 @@
         <form class="src-computer-form" method="POST" action="{{ route('computadores.update', $computador->id) }}">
             @csrf
             @method('PUT')
-            <x-src-validation-errors />
 
             <div class="src-computer-uuid-banner">
                 <span><i class="fas fa-fingerprint" aria-hidden="true"></i> UUID Auto-generado</span>

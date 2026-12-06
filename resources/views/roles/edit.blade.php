@@ -15,7 +15,6 @@
         <form method="POST" action="{{ route('roles.update', $role->id) }}" enctype="multipart/form-data">
             @csrf
             @method('PUT')
-            <x-src-validation-errors />
 
             <section class="src-form-section">
                 <header class="src-form-section-heading">

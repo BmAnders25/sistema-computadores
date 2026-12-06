@@ -30,13 +30,46 @@ class ReservaConfirmada extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $datos = $this->toArray($notifiable);
+        $this->reserva->loadMissing(['aula', 'bloque', 'computador.aula']);
+
+        $bloque = $this->reserva->bloque;
+        $computador = $this->reserva->computador;
+        $aula = $this->reserva->aula;
+        $fecha = Carbon::parse(
+            $this->reserva->fecha->toDateString(),
+            config('app.timezone')
+        )->locale('es')->translatedFormat('d \d\e F \d\e Y');
+        $horaInicio = $bloque
+            ? Carbon::parse($this->reserva->fecha->toDateString().' '.$bloque->hora_inicio, config('app.timezone'))->format('H:i')
+            : 'No disponible';
+        $horaFin = $bloque
+            ? Carbon::parse($this->reserva->fecha->toDateString().' '.$bloque->hora_fin, config('app.timezone'))->format('H:i')
+            : 'No disponible';
+
+        if ($this->reserva->aula_id !== null) {
+            $recurso = 'Aula completa · '.($aula?->nombre ?? 'No disponible');
+            $ubicacion = $aula?->etiqueta;
+        } else {
+            $recurso = trim(($computador?->marca ?? 'Computador').' '.($computador?->modelo ?? ''));
+            if ($computador?->serial) {
+                $recurso .= ' · Serial '.$computador->serial;
+            }
+            $ubicacion = $computador?->aula?->etiqueta;
+        }
 
         return (new MailMessage)
             ->subject($datos['titulo'])
             ->greeting('Hola '.$notifiable->name)
-            ->line($datos['mensaje'])
+            ->line('Tu reserva quedó registrada. Aquí están sus detalles:')
+            ->line('Usuario: '.$notifiable->name.' ('.$notifiable->email.').')
+            ->line('Recurso: '.$recurso.'.')
+            ->lineIf($ubicacion !== null, 'Ubicación: '.$ubicacion.'.')
+            ->line('Fecha: '.$fecha.'.')
+            ->line('Bloque horario: '.($bloque?->nombre ?? 'No disponible').' ('.$horaInicio.' a '.$horaFin.').')
+            ->line('Clave única: '.($this->reserva->clave_unica ?: 'No disponible').'.')
+            ->line('Estado: '.$this->reserva->estado_etiqueta.' ('.$this->reserva->estado.').')
             ->action('Ver mis reservas', $datos['url'])
-            ->salutation('S.R.C. · Universidad de Pamplona');
+            ->salutation('Atentamente, Equipo S.R.C. · Universidad de Pamplona');
     }
 
     private function mensaje(): string

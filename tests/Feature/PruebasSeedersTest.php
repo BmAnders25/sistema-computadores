@@ -71,7 +71,10 @@ class PruebasSeedersTest extends TestCase
 
         $inicio = User::query()->where('email', 'prueba.inicio@unipamplona.edu.co')->firstOrFail();
         $reservaInicio = $inicio->reservas()->firstOrFail();
-        $reservaInicio->update(['estado' => 'cancelada', 'clave_unica' => null]);
+        Reserva::query()->whereKey($reservaInicio->getKey())->update([
+            'estado' => 'cancelada',
+            'clave_unica' => null,
+        ]);
         Reserva::query()->whereKey($reservaInicio->getKey())->update([
             'recordatorio_inicio_enviado_at' => Carbon::now(config('app.timezone')),
             'recordatorio_fin_enviado_at' => Carbon::now(config('app.timezone')),

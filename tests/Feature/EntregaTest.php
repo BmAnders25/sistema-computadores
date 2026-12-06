@@ -7,8 +7,10 @@ use App\Models\BloqueHorario;
 use App\Models\Computador;
 use App\Models\Reserva;
 use App\Models\User;
+use App\Notifications\ReservaEstadoActualizado;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -19,6 +21,7 @@ class EntregaTest extends TestCase
 
     public function test_delivery_blocks_availability_until_the_computer_is_returned(): void
     {
+        Notification::fake();
         $staff = $this->createUserWithPermissions([
             'aprobar-reservas',
             'cancelar-reservas',
@@ -101,6 +104,15 @@ class EntregaTest extends TestCase
         $this->assertSame('entregada', $reserva->estado);
         $this->assertNotNull($reserva->entregado_at);
         $this->assertSame('prestado', $computador->estado);
+        Notification::assertSentTo(
+            $student,
+            ReservaEstadoActualizado::class,
+            function (ReservaEstadoActualizado $notification, array $channels) use ($student): bool {
+                $datos = $notification->toArray($student);
+
+                return $channels === ['database', 'mail'] && $datos['tipo'] === 'entregada';
+            }
+        );
 
         $fechaDisponibilidad = today()->addDays(2)->toDateString();
         $rango = [
@@ -137,6 +149,18 @@ class EntregaTest extends TestCase
         $this->assertNotNull($reserva->devuelto_at);
         $this->assertNull($reserva->clave_unica);
         $this->assertSame('disponible', $computador->estado);
+        Notification::assertSentTo(
+            $student,
+            ReservaEstadoActualizado::class,
+            function (ReservaEstadoActualizado $notification, array $channels) use ($student): bool {
+                $datos = $notification->toArray($student);
+
+                return $channels === ['database', 'mail']
+                    && $datos['tipo'] === 'devuelta'
+                    && str_contains($datos['mensaje'], 'devolución');
+            }
+        );
+        Notification::assertSentToTimes($student, ReservaEstadoActualizado::class, 2);
 
         $this->get(route('disponibilidad.index', $rango))
             ->assertOk()

@@ -8,7 +8,7 @@
 
     <x-adminlte-navbar-notification
         :id="$item['id']"
-        :href="$item['href']"
+        :href="route('notificaciones.index')"
         :icon="$item['icon']"
         :icon-color="$item['icon_color'] ?? null"
         :badge-label="$item['label'] ?? null"

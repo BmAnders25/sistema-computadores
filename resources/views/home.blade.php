@@ -29,16 +29,3 @@
         </p>
     </div>
 @stop
-
-@section('js')
-@if ($message = Session::get('success'))
-<script>
-Swal.fire({
-    title: "Operación Exitosa!",
-    text: "{{ $message }}",
-    timer: 2000,
-    icon: "success"
-});
-</script>
-@endif
-@stop

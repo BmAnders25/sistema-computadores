@@ -11,14 +11,9 @@
 @stop
 
 @section('content')
-    @if (session('error'))
-        <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
-    @endif
-
     <div class="src-form-page">
         <form method="POST" action="{{ route('users.store') }}">
             @csrf
-            <x-src-validation-errors />
             @include('users._campos')
 
             <div class="src-form-actions">

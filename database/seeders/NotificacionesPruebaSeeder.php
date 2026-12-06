@@ -104,7 +104,7 @@ class NotificacionesPruebaSeeder extends Seeder
                 ? $ahora->copy()->subMinutes(5)
                 : null;
 
-            $reserva = Reserva::updateOrCreate(
+            $reserva = Reserva::withoutEvents(fn () => Reserva::updateOrCreate(
                 ['user_id' => $usuario->id],
                 [
                     'computador_id' => null,
@@ -116,12 +116,13 @@ class NotificacionesPruebaSeeder extends Seeder
                     'devuelto_at' => $devueltoAt,
                     'clave_unica' => $claveActiva,
                 ],
-            );
+            ));
             $reserva->newQuery()
                 ->whereKey($reserva->getKey())
                 ->update([
                     'recordatorio_inicio_enviado_at' => null,
                     'recordatorio_fin_enviado_at' => null,
+                    'recordatorio_uso_enviado_at' => null,
                 ]);
 
             $credenciales[] = [

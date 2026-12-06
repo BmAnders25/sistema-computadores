@@ -157,18 +157,22 @@ abstract class BasePruebaSeeder extends Seeder
             'clave_unica' => $clave,
         ];
 
-        if ($existente) {
-            $existente->update($datos);
-            $reserva = $existente->fresh();
-        } else {
-            $reserva = Reserva::create($datos);
-        }
+        $reserva = Reserva::withoutEvents(function () use ($existente, $datos) {
+            if ($existente) {
+                $existente->update($datos);
+
+                return $existente->fresh();
+            }
+
+            return Reserva::create($datos);
+        });
 
         Reserva::query()
             ->whereKey($reserva->getKey())
             ->update([
                 'recordatorio_inicio_enviado_at' => null,
                 'recordatorio_fin_enviado_at' => null,
+                'recordatorio_uso_enviado_at' => null,
             ]);
 
         return $reserva;

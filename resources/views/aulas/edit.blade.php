@@ -17,7 +17,6 @@
         <form class="src-catalog-form" method="POST" action="{{ route('aulas.update', $aula->id) }}">
             @csrf
             @method('PUT')
-            <x-src-validation-errors />
 
             <section class="src-catalog-form-section">
                 <header><span><i class="fas fa-building" aria-hidden="true"></i></span><h2>Identificación del espacio</h2></header>

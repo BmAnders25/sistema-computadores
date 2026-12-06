@@ -54,15 +54,6 @@
                 </button>
             </form>
 
-            @if ($validationErrors->isNotEmpty())
-                <div class="alert alert-danger src-availability-errors" role="alert">
-                    <ul class="mb-0">
-                        @foreach ($validationErrors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
         </section>
 
         <section class="src-availability-results">

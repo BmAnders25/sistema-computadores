@@ -52,6 +52,26 @@ abstract class RecordatorioReserva extends Notification
 
     protected function mensaje(): string
     {
+        $mensaje = "Tu reserva de {$this->recurso()} {$this->accion()} en {$this->detalleHorario()}.";
+
+        if ($instruccion = $this->instruccion()) {
+            $mensaje .= ' '.$instruccion;
+        }
+
+        return $mensaje;
+    }
+
+    protected function recurso(): string
+    {
+        if ($this->reserva->aula_id) {
+            return 'aula '.($this->reserva->aula?->nombre ?? 'asignada');
+        }
+
+        return trim(($this->reserva->computador?->marca ?? 'computador').' '.($this->reserva->computador?->modelo ?? ''));
+    }
+
+    protected function detalleHorario(): string
+    {
         $bloque = $this->reserva->bloque;
         $fecha = Carbon::parse(
             $this->reserva->fecha->toDateString(),
@@ -65,16 +85,54 @@ abstract class RecordatorioReserva extends Notification
             : null;
         $horario = $inicio && $fin ? "{$inicio} a {$fin}" : 'el horario reservado';
         $nombreBloque = $bloque?->nombre ?? 'bloque horario';
-        $recurso = $this->reserva->aula_id
-            ? 'aula completa'
-            : trim(($this->reserva->computador?->marca ?? 'computador').' '.($this->reserva->computador?->modelo ?? ''));
 
-        $mensaje = "Tu reserva de {$recurso} {$this->accion()} en {$nombreBloque} ({$horario}), el {$fecha}.";
+        return "{$nombreBloque} ({$horario}), el {$fecha}";
+    }
 
-        if ($instruccion = $this->instruccion()) {
-            $mensaje .= ' '.$instruccion;
+    protected function momentoBloque(string $columnaHora): ?Carbon
+    {
+        $bloque = $this->reserva->bloque;
+        if (! $bloque) {
+            return null;
         }
 
-        return $mensaje;
+        return Carbon::parse(
+            $this->reserva->fecha->toDateString().' '.$bloque->{$columnaHora},
+            config('app.timezone')
+        );
+    }
+
+    protected function tiempoRestante(?Carbon $objetivo): string
+    {
+        if (! $objetivo) {
+            return 'tiempo no disponible';
+        }
+
+        $segundosRestantes = max(
+            0,
+            (int) Carbon::now(config('app.timezone'))->diffInSeconds($objetivo, false)
+        );
+        $unidades = [
+            [86400, 'día', 'días'],
+            [3600, 'hora', 'horas'],
+            [60, 'minuto', 'minutos'],
+            [1, 'segundo', 'segundos'],
+        ];
+        $partes = [];
+
+        foreach ($unidades as [$segundosPorUnidad, $singular, $plural]) {
+            $cantidad = intdiv($segundosRestantes, $segundosPorUnidad);
+            $segundosRestantes %= $segundosPorUnidad;
+
+            if ($cantidad > 0) {
+                $partes[] = $cantidad.' '.($cantidad === 1 ? $singular : $plural);
+            }
+
+            if (count($partes) === 2) {
+                break;
+            }
+        }
+
+        return $partes ? implode(' y ', $partes) : '0 segundos';
     }
 }

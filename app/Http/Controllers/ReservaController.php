@@ -172,7 +172,9 @@ class ReservaController extends Controller
 
             if ($reserva->estado === 'pendiente'
                 && $inicio->greaterThan($ahora)
-                && $inicio->lessThan($ahora->copy()->addMinutes(30))) {
+                && $inicio->lessThan($ahora->copy()->addMinutes(
+                    max(1, (int) config('reservas.recordatorios.inicio_minutos', 30))
+                ))) {
                 $marca = Carbon::now(config('app.timezone'));
                 $actualizadas = Reserva::query()
                     ->whereKey($reserva->getKey())

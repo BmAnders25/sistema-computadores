@@ -16,20 +16,6 @@
     @endphp
 
     <div class="src-deliveries-page">
-        @if (session('success'))
-            <div class="alert alert-success" role="status">{{ session('success') }}</div>
-        @endif
-
-        @if ($errors->any())
-            <div class="alert alert-danger" role="alert">
-                <ul class="mb-0">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
         <section class="src-delivery-kpis" aria-label="Resumen de entregas">
             <article class="src-delivery-kpi src-delivery-kpi-ready">
                 <div class="src-delivery-kpi-label"><span></span>Por entregar</div>

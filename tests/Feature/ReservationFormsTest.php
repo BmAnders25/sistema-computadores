@@ -9,8 +9,11 @@ use App\Models\Reserva;
 use App\Models\User;
 use App\Notifications\RecordatorioInicioReserva;
 use App\Notifications\ReservaConfirmada;
+use App\Notifications\ReservaEstadoActualizado;
 use App\Notifications\ReservaNoPresentada;
+use App\Notifications\RestablecerContrasena;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Markdown;
 use Illuminate\Notifications\Channels\MailChannel;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -179,6 +182,7 @@ class ReservationFormsTest extends TestCase
         $reservation = Reserva::where('user_id', $student->id)->firstOrFail();
         $this->assertSame('pendiente', $reservation->estado);
         Notification::assertSentTo($student, ReservaConfirmada::class);
+        Notification::assertNotSentTo($student, RestablecerContrasena::class);
         $confirmacion = Notification::sent($student, ReservaConfirmada::class)->first();
         $this->assertSame(['database', 'mail'], $confirmacion->via($student));
         $campana = $confirmacion->toArray($student);
@@ -193,6 +197,16 @@ class ReservationFormsTest extends TestCase
         $this->assertSame('Reserva registrada', $correo->subject);
         $this->assertSame('Hola '.$student->name, $correo->greeting);
         $this->assertSame(route('reservas.index'), $correo->actionUrl);
+        $this->assertContains('Usuario: '.$student->name.' ('.$student->email.').', $correo->introLines);
+        $this->assertContains('Recurso: Dell OptiPlex · Serial PENDING-01.', $correo->introLines);
+        $this->assertContains('Clave única: '.$reservation->clave_unica.'.', $correo->introLines);
+        $this->assertContains('Estado: Reservada (pendiente).', $correo->introLines);
+
+        $html = app(Markdown::class)->render($correo->markdown, $correo->data());
+        $this->assertStringContainsString('Clave única', $html);
+        $this->assertStringContainsString($reservation->clave_unica, $html);
+        $this->assertStringNotContainsString('restablecer la contraseña', mb_strtolower($html));
+        $this->assertStringNotContainsString('Vigencia:', $html);
 
         $this->actingAs($student)
             ->withSession(['two_factor_passed' => true])
@@ -224,21 +238,12 @@ class ReservationFormsTest extends TestCase
     public function test_new_reservation_sends_immediate_reservation_confirmation(): void
     {
         Notification::fake();
-        $student = $this->createUserWithPermissions(['crear-reservas']);
+        $student = $this->createUserWithPermissions(['crear-reservas', 'reservar-aulas']);
         $aula = Aula::create([
             'bloque' => 'Bloque A',
             'nombre' => 'LAB-CONFIRMACION',
             'capacidad' => 24,
             'estado' => 'activo',
-        ]);
-        $computador = Computador::create([
-            'serial' => 'CONFIRMACION-01',
-            'aula_id' => $aula->id,
-            'tipo_equipo' => 'escritorio',
-            'marca' => 'Dell',
-            'modelo' => 'OptiPlex',
-            'estado' => 'disponible',
-            'condicion' => 'bueno',
         ]);
         $block = BloqueHorario::create([
             'nombre' => 'Bloque confirmación',
@@ -250,10 +255,10 @@ class ReservationFormsTest extends TestCase
         $this->actingAs($student)
             ->withSession(['two_factor_passed' => true])
             ->post(route('reservas.store'), [
-                'tipo' => 'equipo',
+                'tipo' => 'aula',
                 'fecha' => today()->addDay()->toDateString(),
                 'bloque_horario_id' => $block->id,
-                'computador_id' => $computador->id,
+                'aula_id' => $aula->id,
             ])
             ->assertRedirect(route('reservas.index'));
 
@@ -262,6 +267,8 @@ class ReservationFormsTest extends TestCase
         $this->assertSame('Reserva registrada', $correo->subject);
         $this->assertSame('Hola '.$student->name, $correo->greeting);
         $this->assertSame(route('reservas.index'), $correo->actionUrl);
+        $this->assertContains('Recurso: Aula completa · LAB-CONFIRMACION.', $correo->introLines);
+        $this->assertContains('Ubicación: Bloque A - LAB-CONFIRMACION.', $correo->introLines);
     }
 
     public function test_confirmation_is_saved_to_the_users_notification_feed(): void
@@ -408,6 +415,11 @@ class ReservationFormsTest extends TestCase
             0,
             $admin->notifications()->where('type', ReservaNoPresentada::class)->count()
         );
+        $estadoNotificacion = $admin->notifications()
+            ->where('type', ReservaEstadoActualizado::class)
+            ->firstOrFail();
+        $this->assertSame('no_show', $estadoNotificacion->data['tipo']);
+        $this->assertStringContainsString('no presentada', $estadoNotificacion->data['mensaje']);
 
         $this->actingAs($admin)
             ->withSession(['two_factor_passed' => true])
@@ -833,6 +845,11 @@ class ReservationFormsTest extends TestCase
             'estado' => 'cancelada',
             'clave_unica' => null,
         ]);
+        $notificacion = $owner->notifications()
+            ->where('type', ReservaEstadoActualizado::class)
+            ->firstOrFail();
+        $this->assertSame('cancelada', $notificacion->data['tipo']);
+        $this->assertStringContainsString('recurso quedó liberado', $notificacion->data['mensaje']);
     }
 
     public function test_aula_form_can_save_the_inactive_state(): void

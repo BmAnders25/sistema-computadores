@@ -1,33 +1,44 @@
-@php
-    $expirationMinutes = config(
-        'auth.passwords.'.config('auth.defaults.passwords', 'users').'.expire',
-        60
-    );
-@endphp
-
 <x-mail::message>
+@if (! empty($greeting))
+# {{ $greeting }}
+@else
 # ¡Hola!
+@endif
 
-Recibimos una solicitud para restablecer la contraseña de tu cuenta del **Sistema de Reserva de Computadores (S.R.C.)**. Usa el botón para elegir una contraseña nueva.
+@foreach ($introLines as $line)
+{{ $line }}
+
+@endforeach
 
 @isset($actionText)
-<x-mail::button :url="$actionUrl" color="primary">
-Restablecer contraseña
+<?php
+    $color = match ($level) {
+        'success', 'error' => $level,
+        default => 'primary',
+    };
+?>
+<x-mail::button :url="$actionUrl" :color="$color">
+{{ $actionText }}
 </x-mail::button>
 @endisset
 
-**Vigencia:** este enlace vence en {{ $expirationMinutes }} minutos.
+@foreach ($outroLines as $line)
+{{ $line }}
 
-> Si no solicitaste el cambio, puedes ignorar este mensaje. Tu contraseña actual seguirá siendo válida.
+@endforeach
 
+@if (! empty($salutation))
+{{ $salutation }}
+@else
 Atentamente,<br>
-Equipo S.R.C. · Universidad de Pamplona
+S.R.C. · Universidad de Pamplona
+@endif
 
 @isset($actionText)
 <x-slot:subcopy>
 Si el botón no funciona, copia y pega este enlace en tu navegador:
 
-[Restablecer contraseña]({{ $actionUrl }})
+[{{ $displayableActionUrl }}]({{ $actionUrl }})
 </x-slot:subcopy>
 @endisset
 </x-mail::message>

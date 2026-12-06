@@ -8,6 +8,7 @@ use App\Models\Computador;
 use App\Models\Reserva;
 use App\Models\User;
 use App\Notifications\RecordatorioInicioReserva;
+use App\Notifications\RecordatorioUsoReserva;
 use App\Notifications\ReservaConfirmada;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -175,7 +176,39 @@ class HerramientasPruebaTest extends TestCase
         $this->assertNotNull(Reserva::query()->where('user_id', $student->id)->value('recordatorio_inicio_enviado_at'));
     }
 
-    public function test_restart_scenarios_runs_only_the_three_reminder_seeders(): void
+    public function test_usage_reminder_scenario_sends_its_own_message_only_once(): void
+    {
+        $this->app['env'] = 'local';
+        Carbon::setTestNow(Carbon::parse('2026-11-23 08:00:00', config('app.timezone')));
+        Notification::fake();
+        $aula = Aula::create([
+            'bloque' => 'Bloque A',
+            'nombre' => 'LAB-USO-PRUEBA',
+            'capacidad' => 20,
+            'estado' => 'activo',
+        ]);
+        Computador::create([
+            'serial' => 'TOOLS-USAGE-01',
+            'aula_id' => $aula->id,
+            'tipo_equipo' => 'escritorio',
+            'marca' => 'Dell',
+            'modelo' => 'OptiPlex',
+            'estado' => 'disponible',
+            'condicion' => 'bueno',
+        ]);
+
+        $this->seed(\Database\Seeders\PruebaRecordatorioUsoSeeder::class);
+        $student = User::query()->where('email', 'prueba.uso@unipamplona.edu.co')->firstOrFail();
+        $reserva = Reserva::query()->where('user_id', $student->id)->firstOrFail();
+
+        $this->artisan('reservas:recordatorios')->assertExitCode(0);
+        $this->artisan('reservas:recordatorios')->assertExitCode(0);
+
+        Notification::assertSentToTimes($student, RecordatorioUsoReserva::class, 1);
+        $this->assertNotNull($reserva->fresh()->recordatorio_uso_enviado_at);
+    }
+
+    public function test_restart_scenarios_runs_all_reminder_seeders(): void
     {
         $this->app['env'] = 'local';
         Carbon::setTestNow(Carbon::parse('2026-11-23 08:00:00', config('app.timezone')));
@@ -213,8 +246,92 @@ class HerramientasPruebaTest extends TestCase
 
         $this->assertDatabaseHas('users', ['email' => 'prueba.inicio@unipamplona.edu.co']);
         $this->assertDatabaseHas('users', ['email' => 'prueba.fin@unipamplona.edu.co']);
+        $this->assertDatabaseHas('users', ['email' => 'prueba.uso@unipamplona.edu.co']);
         $this->assertDatabaseHas('users', ['email' => 'prueba.docente@unipamplona.edu.co']);
-        $this->assertSame(3, User::query()->where('email', 'like', 'prueba.%')->count());
+        $this->assertSame(4, User::query()->where('email', 'like', 'prueba.%')->count());
+    }
+
+    public function test_tools_show_lifecycle_actions_for_the_latest_test_reservation(): void
+    {
+        $this->app['env'] = 'local';
+        Carbon::setTestNow(Carbon::parse('2026-11-23 08:00:00', config('app.timezone')));
+        Notification::fake();
+        $admin = $this->userWithRole('Administracion');
+        $adminRole = Role::findByName('Administracion', 'web');
+        $adminRole->givePermissionTo(collect([
+            'aprobar-reservas',
+            'cancelar-reservas',
+            'editar-reservas',
+            'registrar-entregas',
+            'registrar-devoluciones',
+        ])->map(fn ($name) => Permission::firstOrCreate([
+            'name' => $name,
+            'guard_name' => 'web',
+        ])));
+
+        $aula = Aula::create([
+            'bloque' => 'Bloque A',
+            'nombre' => 'LAB-ACCIONES-PRUEBA',
+            'capacidad' => 20,
+            'estado' => 'activo',
+        ]);
+        $computador = Computador::create([
+            'serial' => 'TOOLS-ACTIONS-01',
+            'aula_id' => $aula->id,
+            'tipo_equipo' => 'escritorio',
+            'marca' => 'Dell',
+            'modelo' => 'OptiPlex',
+            'estado' => 'disponible',
+            'condicion' => 'bueno',
+        ]);
+        $bloquePendiente = BloqueHorario::create([
+            'nombre' => 'Bloque acciones pendiente',
+            'hora_inicio' => '10:00',
+            'hora_fin' => '12:00',
+            'activo' => true,
+        ]);
+        $bloqueEntregada = BloqueHorario::create([
+            'nombre' => 'Bloque acciones entregada',
+            'hora_inicio' => '13:00',
+            'hora_fin' => '15:00',
+            'activo' => true,
+        ]);
+        $pendiente = User::factory()->create([
+            'email' => 'prueba.acciones-pendiente@unipamplona.edu.co',
+            'estado' => 'activo',
+        ]);
+        $entregada = User::factory()->create([
+            'email' => 'prueba.acciones-entregada@unipamplona.edu.co',
+            'estado' => 'activo',
+        ]);
+        $reservaPendiente = Reserva::create([
+            'user_id' => $pendiente->id,
+            'computador_id' => $computador->id,
+            'bloque_horario_id' => $bloquePendiente->id,
+            'fecha' => '2026-11-23',
+            'estado' => 'pendiente',
+            'clave_unica' => Reserva::claveEquipo($computador->id, '2026-11-23', $bloquePendiente->id),
+        ]);
+        $reservaEntregada = Reserva::create([
+            'user_id' => $entregada->id,
+            'computador_id' => $computador->id,
+            'bloque_horario_id' => $bloqueEntregada->id,
+            'fecha' => '2026-11-23',
+            'estado' => 'entregada',
+            'entregado_at' => now(),
+            'clave_unica' => Reserva::claveEquipo($computador->id, '2026-11-23', $bloqueEntregada->id),
+        ]);
+
+        $this->actingAs($admin)
+            ->withSession($this->sessionConCsrf(['two_factor_passed' => true]))
+            ->get(route('herramientas.prueba'))
+            ->assertOk()
+            ->assertSee('Aprobar para entrega')
+            ->assertSee('Probar cancelación')
+            ->assertSee('Probar no presentación')
+            ->assertSee('Probar devolución')
+            ->assertSee(route('reservas.confirmar', $reservaPendiente), false)
+            ->assertSee(route('entregas.devolver', $reservaEntregada), false);
     }
 
     public function test_tools_can_send_a_confirmation_to_a_test_users_latest_reservation(): void

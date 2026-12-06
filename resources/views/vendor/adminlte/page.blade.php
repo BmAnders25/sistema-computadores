@@ -48,4 +48,7 @@
 @section('adminlte_js')
     @stack('js')
     @yield('js')
+    @unless (request()->routeIs('login', 'register', 'password.*', 'verification.*', 'two-factor.*', 'auth.logout'))
+        @include('partials.sweetalert-notifications')
+    @endunless
 @stop

@@ -16,11 +16,11 @@ class RecordatorioFinReserva extends RecordatorioReserva
 
     protected function accion(): string
     {
-        return 'está por finalizar';
+        return 'finaliza en '.$this->tiempoRestante($this->momentoBloque('hora_fin'));
     }
 
     protected function instruccion(): ?string
     {
-        return 'Recuerda devolver el equipo al celador al terminar.';
+        return 'Recuerda liberar el aula o devolver el equipo al celador al terminar.';
     }
 }

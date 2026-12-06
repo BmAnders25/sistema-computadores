@@ -60,7 +60,7 @@
             <div class="src-availability-results-heading">
                 <div>
                     <span class="src-availability-eyebrow src-availability-eyebrow-muted">HORARIO SELECCIONADO</span>
-                    <h2>Equipos disponibles <span class="src-availability-count">{{ $computadores->count() }}</span></h2>
+                    <h2>Equipos disponibles <span class="src-availability-count">{{ $totalComputadoresDisponibles }}</span></h2>
                     @if ($fechaInicio && $fechaFin)
                         <p>
                             <i class="far fa-clock" aria-hidden="true"></i>
@@ -144,6 +144,17 @@
                         </article>
                     @endforeach
                 </div>
+                @if ($computadores->hasPages())
+                    <section class="src-pagination" aria-label="Paginación de computadores disponibles">
+                        <p class="src-pagination-summary">
+                            Mostrando del {{ $computadores->firstItem() }} al {{ $computadores->lastItem() }}
+                            de {{ $computadores->total() }} computadores disponibles
+                        </p>
+                        <div class="src-pagination-links">
+                            {{ $computadores->onEachSide(1)->links('vendor.pagination.src') }}
+                        </div>
+                    </section>
+                @endif
             @endif
         </section>
     </div>

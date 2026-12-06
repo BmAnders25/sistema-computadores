@@ -120,6 +120,50 @@ class DisponibilidadTest extends TestCase
             ->assertSee('El rango debe coincidir con uno de los bloques horarios activos.');
     }
 
+    public function test_available_computers_are_paginated_nine_per_page_and_keep_the_selected_range(): void
+    {
+        $user = $this->createUserWithPermissions();
+        $block = $this->createBlock('10:00', '12:00');
+        $classroom = $this->createClassroom('LAB-PAGINACION-DISPONIBILIDAD');
+        $date = today()->addDay()->toDateString();
+        for ($number = 1; $number <= 11; $number++) {
+            $serial = sprintf('AVAILABLE-%02d', $number);
+            $this->createComputer($classroom, $serial);
+        }
+
+        $filters = [
+            'fecha_inicio' => $date.'T10:00',
+            'fecha_fin' => $date.'T12:00',
+        ];
+        $firstPage = $this->actingAs($user)
+            ->withSession(['two_factor_passed' => true])
+            ->get(route('disponibilidad.index', $filters))
+            ->assertOk()
+            ->assertSee('11', false)
+            ->assertSee('Mostrando del 1 al 9')
+            ->assertSee('de 11 computadores disponibles')
+            ->assertSee('fecha_inicio='.rawurlencode($filters['fecha_inicio']), false)
+            ->assertSee('fecha_fin='.rawurlencode($filters['fecha_fin']), false)
+            ->assertSee('page=2', false);
+
+        $this->assertSame(9, substr_count($firstPage->getContent(), 'class="src-computer-card"'));
+        $this->assertStringContainsString('AVAILABLE-01', $firstPage->getContent());
+        $this->assertStringContainsString('AVAILABLE-09', $firstPage->getContent());
+        $this->assertStringNotContainsString('AVAILABLE-10', $firstPage->getContent());
+
+        $secondPage = $this->get(route('disponibilidad.index', array_merge($filters, ['page' => 2])))
+            ->assertOk()
+            ->assertSee('Mostrando del 10 al 11')
+            ->assertSee('de 11 computadores disponibles')
+            ->assertSee('fecha_inicio='.rawurlencode($filters['fecha_inicio']), false)
+            ->assertSee('fecha_fin='.rawurlencode($filters['fecha_fin']), false);
+
+        $this->assertSame(2, substr_count($secondPage->getContent(), 'class="src-computer-card"'));
+        $this->assertStringContainsString('AVAILABLE-10', $secondPage->getContent());
+        $this->assertStringContainsString('AVAILABLE-11', $secondPage->getContent());
+        $this->assertStringNotContainsString('AVAILABLE-01', $secondPage->getContent());
+    }
+
     public function test_reservation_history_uses_the_src_layout_and_shows_computer_and_schedule_details(): void
     {
         $user = $this->createUserWithPermissions();

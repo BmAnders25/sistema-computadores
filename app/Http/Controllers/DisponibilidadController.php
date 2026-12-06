@@ -24,6 +24,7 @@ class DisponibilidadController extends Controller
         $validationErrors = new MessageBag;
         $bloqueSeleccionado = null;
         $computadores = collect();
+        $totalComputadoresDisponibles = 0;
 
         $hasRange = $request->query->has('fecha_inicio') || $request->query->has('fecha_fin');
 
@@ -100,13 +101,16 @@ class DisponibilidadController extends Controller
                 })
                 ->orderBy('marca')
                 ->orderBy('modelo')
-                ->get();
+                ->paginate(9)
+                ->withQueryString();
+            $totalComputadoresDisponibles = $computadores->total();
         }
 
         return view('disponibilidad.index', compact(
             'bloques',
             'bloqueSeleccionado',
             'computadores',
+            'totalComputadoresDisponibles',
             'fechaInicio',
             'fechaFin',
             'validationErrors'
